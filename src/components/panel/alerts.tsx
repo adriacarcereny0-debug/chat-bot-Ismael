@@ -9,6 +9,8 @@ export function DesktopAlerts() {
   const [perm, setPerm] = useState<NotificationPermission | "unsupported">("default");
   const since = useRef(new Date().toISOString());
   useEffect(() => {
+    // Sincroniza con una API del navegador que no existe en el servidor
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!("Notification" in window)) return setPerm("unsupported");
     setPerm(Notification.permission);
     const tick = async () => {

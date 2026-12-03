@@ -26,10 +26,15 @@ function TextComposer({ conversationId, quickReplies, mode, customerName }: { co
   const slash = text.startsWith("/") && !text.includes(" ") ? text.slice(1).toLowerCase() : null;
   const matches = useMemo(() => (slash === null ? [] : quickReplies.filter((q) => q.shortcut.startsWith(slash)).slice(0, 6)), [slash, quickReplies]);
 
+  // Tras enviar con éxito: limpiar el borrador (ajuste de estado durante el render, patrón recomendado por React)
+  const [sentAt, setSentAt] = useState(state.at);
+  if (state.ok && state.at && state.at !== sentAt) {
+    setSentAt(state.at);
+    setText("");
+    setFile(null);
+  }
   useEffect(() => {
     if (state.ok && state.at) {
-      setText("");
-      setFile(null);
       if (fileInput.current) fileInput.current.value = "";
       area.current?.focus();
     }

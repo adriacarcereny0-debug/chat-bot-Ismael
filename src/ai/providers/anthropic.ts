@@ -110,7 +110,8 @@ export class AnthropicProvider implements LLMProvider {
   createSession(cfg: SessionConfig): LLMSession {
     const native = toNative(cfg.messages, cfg.model);
     let pendingResults: ToolResult[] | null = null;
-    const self = this;
+    const call = (n: typeof native) => this.call(cfg, n);
+    const toResult = (r: Awaited<ReturnType<typeof call>>) => this.toResult(r);
     return {
       async next() {
         if (pendingResults) {
@@ -120,10 +121,10 @@ export class AnthropicProvider implements LLMProvider {
           });
           pendingResults = null;
         }
-        const res = await self.call(cfg, native);
+        const res = await call(native);
         // El contenido del asistente (incl. bloques de razonamiento) se devuelve sin modificar
         native.push({ role: "assistant", content: res.content as unknown as BetaBlockParam[] });
-        return self.toResult(res);
+        return toResult(res);
       },
       addToolResults(results) {
         pendingResults = results;

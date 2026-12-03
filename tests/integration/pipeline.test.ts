@@ -20,10 +20,9 @@ afterAll(async () => {
 });
 
 describe("flujo completo de venta", () => {
-  let seed: Awaited<ReturnType<typeof seedOrg>>;
   beforeEach(async () => {
     await resetDb();
-    seed = await seedOrg();
+    await seedOrg();
   });
 
   it("busca productos reales y responde con precios verificados", async () => {

@@ -44,14 +44,13 @@ export function ActionForm({
 }
 
 export function FormMessage({ state }: { state: ActionState }) {
-  const [visible, setVisible] = useState(true);
+  const [hiddenAt, setHiddenAt] = useState<number | undefined>(undefined);
   useEffect(() => {
-    setVisible(true);
-    if (state.ok) {
-      const t = setTimeout(() => setVisible(false), 4000);
-      return () => clearTimeout(t);
-    }
+    if (!state.ok || !state.at) return;
+    const t = setTimeout(() => setHiddenAt(state.at), 4000);
+    return () => clearTimeout(t);
   }, [state]);
+  const visible = !state.at || state.at !== hiddenAt;
   if (!visible || (!state.error && !state.message)) return null;
   return (
     <p role={state.error ? "alert" : "status"} className={cx("mt-2 text-[12.5px]", state.error ? "text-danger" : "text-accent")}>

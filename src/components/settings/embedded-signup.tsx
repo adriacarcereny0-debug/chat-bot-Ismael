@@ -43,6 +43,8 @@ export function EmbeddedSignup({ appId, configId, graphVersion }: { appId: strin
       }
     };
     window.addEventListener("message", onMessage);
+    // SDK de Meta ya cargado por una visita anterior (sistema externo)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (window.FB) setReady(true);
     else {
       window.fbAsyncInit = () => {

@@ -40,13 +40,12 @@ function dayLabel(d: Date, tz: string) {
 }
 
 export function MessageList({ messages, tz, canTeach = false }: { messages: Msg[]; tz: string; canTeach?: boolean }) {
-  let lastDay = "";
+  const days = messages.map((m) => dayLabel(m.created_at, tz));
   return (
     <ol className="mx-auto grid max-w-3xl gap-1.5">
-      {messages.map((m) => {
-        const day = dayLabel(m.created_at, tz);
-        const showDay = day !== lastDay;
-        lastDay = day;
+      {messages.map((m, i) => {
+        const day = days[i];
+        const showDay = i === 0 || day !== days[i - 1];
         const out = m.direction === "out";
         const sender = SENDER[m.sender];
         const tools = (m.ai_meta?.tools as { name: string }[] | undefined)?.map((t) => t.name);

@@ -16,7 +16,7 @@ export default async function DataPage() {
       <Page className="max-w-5xl">
         <Section title="Exportar" description="Archivos CSV (separador «;», compatibles con Excel). Cada exportación queda registrada en auditoría.">
           <div className="flex flex-wrap gap-2">
-            <a className={buttonClass("secondary")} href="/api/export/customers">Clientes</a>
+            <a className={buttonClass("secondary")} href="/api/export/customers" download>Clientes</a>
             <a className={buttonClass("secondary")} href="/api/export/orders">Pedidos</a>
             <a className={buttonClass("secondary")} href="/api/products/export">Catálogo</a>
           </div>

@@ -79,9 +79,8 @@ export class OpenAIProvider implements LLMProvider {
 
   createSession(cfg: SessionConfig): LLMSession {
     const native = toNative(cfg.system, cfg.messages);
-    const self = this;
     return {
-      next: () => self.call(cfg, native),
+      next: () => this.call(cfg, native),
       addToolResults(results: ToolResult[]) {
         for (const r of results) native.push({ role: "tool", tool_call_id: r.id, content: r.isError ? `ERROR: ${r.content}` : r.content });
       },
