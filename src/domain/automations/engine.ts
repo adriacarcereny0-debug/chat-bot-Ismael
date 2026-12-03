@@ -1,3 +1,4 @@
+import { platformAiEnabled } from "@/server/send-gate";
 import { db, type DbLike } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { formatMoney } from "@/lib/money";
@@ -180,12 +181,20 @@ export async function executeDueRuns(limit = 100, sql: DbLike = db()): Promise<{
       }
       const [cust] = await sql`select * from customers where id = ${run.customer_id}`;
       const [conv] = await sql`select * from conversations where id = ${run.conversation_id}`;
-      const [org] = await sql`select timezone, currency, status from organizations where id = ${run.org_id}`;
+      const [org] = await sql`select timezone, currency, status, ai_enabled from organizations where id = ${run.org_id}`;
       if (!cust || !conv || cust.erased_at || org.status !== "active") {
         await finish("skipped", "cliente o conversación no disponible");
         continue;
       }
       const sends = a.actions.some((x) => x.type === "send_message" || x.type === "send_template");
+      if (conv.is_sandbox) {
+        await finish("skipped", "conversación de prueba");
+        continue;
+      }
+      if (sends && (!org.ai_enabled || !(await platformAiEnabled(sql)))) {
+        await finish("skipped", "parada de emergencia activa");
+        continue;
+      }
       if (sends && cust.opted_out_at) {
         await finish("skipped", "el cliente se dio de baja");
         continue;

@@ -5,7 +5,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { audit } from "@/server/audit";
 import { indexDocument } from "@/domain/kb/service";
-import { LLM_PRICING } from "@/server/usage";
+import { pricingKnown } from "@/server/usage";
 import { removeObjects, uploadObject } from "@/lib/storage";
 import { bool, eurToCents, num, optStr, runAction, str, UserError } from "./run";
 import type { ActionState } from "./types";
@@ -29,6 +29,18 @@ export async function saveAiSettings(_: ActionState, fd: FormData): Promise<Acti
     const provider = z.enum(["anthropic", "openai"]).parse(str(fd, "provider"));
     const model = z.string().min(3).max(80).regex(/^[a-z0-9.:-]+$/i, "Identificador de modelo no válido").parse(str(fd, "model"));
     if (provider === "anthropic" && !model.startsWith("claude-")) throw new UserError("Ese modelo no pertenece a Anthropic.");
+    if (provider === "openai" && model.startsWith("claude-")) throw new UserError("Ese modelo no pertenece a OpenAI.");
+    const tierModel = (k: string) => {
+      const m = optStr(fd, k);
+      if (!m) return null;
+      if (!/^[a-z0-9.:-]{3,80}$/i.test(m)) throw new UserError("Identificador de modelo no válido.");
+      if ((provider === "anthropic") !== m.startsWith("claude-")) throw new UserError(`El modelo «${m}» no pertenece al proveedor elegido.`);
+      return m;
+    };
+    const modelEconomy = tierModel("model_economy");
+    const modelAdvanced = tierModel("model_advanced");
+    const greeting = optStr(fd, "greeting_message");
+    if (greeting && greeting.length > 400) throw new UserError("El saludo no puede superar 400 caracteres.");
     const hours: Record<string, [string, string][]> = {};
     for (const d of DAYS) hours[d] = parseRanges(d, str(fd, `h_${d}`));
     const languages = fd.getAll("languages").map(String).filter((l) => /^[a-z]{2}$/.test(l));
@@ -66,13 +78,17 @@ export async function saveAiSettings(_: ActionState, fd: FormData): Promise<Acti
       ai_outside_hours_only = ${bool(fd, "ai_outside_hours_only")}, after_hours_note = ${v.after_hours_note},
       return_policy = ${v.return_policy}, shipping_policy = ${v.shipping_policy}, payment_methods = ${v.payment_methods},
       autonomy = ${v.autonomy}, default_mode = ${v.default_mode}, provider = ${provider}, model = ${model}, effort = ${v.effort},
+      routing_enabled = ${bool(fd, "routing_enabled")}, model_economy = ${modelEconomy}, model_advanced = ${modelAdvanced},
+      direct_answers = ${bool(fd, "direct_answers")}, greeting_message = ${greeting},
       aggregation_window_seconds = ${v.aggregation_window_seconds}, max_reply_chars = ${v.max_reply_chars},
       allow_payment_links = ${bool(fd, "allow_payment_links")}, require_seller_confirmation = ${bool(fd, "require_seller_confirmation")},
       handoff_rules = ${db().json(rules as never)}, updated_by = ${ctx.user.id}, updated_at = now()
       where org_id = ${ctx.orgId}`;
-    await audit({ orgId: ctx.orgId, actorType: "user", actorId: ctx.user.id, action: "ai_settings.updated", entity: "ai_settings", entityId: ctx.orgId, data: { provider, model, autonomy: v.autonomy } });
+    await audit({ orgId: ctx.orgId, actorType: "user", actorId: ctx.user.id, action: "ai_settings.updated", entity: "ai_settings", entityId: ctx.orgId, data: { provider, model, model_economy: modelEconomy, model_advanced: modelAdvanced, routing: bool(fd, "routing_enabled"), autonomy: v.autonomy } });
+    await db()`update organizations set onboarding = onboarding || '{"ai": true}'::jsonb where id = ${ctx.orgId}`;
     revalidatePath("/ai");
-    return provider === "anthropic" && !LLM_PRICING[model] ? "Guardado. Aviso: no hay tarifa registrada para ese modelo, el coste aparecerá como 0 en el panel." : "Configuración guardada. Se aplica a los próximos mensajes.";
+    const unpriced = [model, modelEconomy, modelAdvanced].filter((m): m is string => !!m && !pricingKnown(m));
+    return unpriced.length ? `Guardado. Aviso: no hay tarifa registrada para ${unpriced.join(", ")}; se contabiliza con una tarifa prudente (alta) para no rebasar los límites de gasto.` : "Configuración guardada. Se aplica a los próximos mensajes.";
   });
 }
 
@@ -101,6 +117,7 @@ export async function saveNegotiation(_: ActionState, fd: FormData): Promise<Act
       max_concessions = ${z.number().int().min(0).max(5).parse(num(fd, "max_concessions") ?? 2)}, updated_at = now()
       where org_id = ${ctx.orgId}`;
     await audit({ orgId: ctx.orgId, actorType: "user", actorId: ctx.user.id, action: "negotiation.updated", entity: "negotiation_settings", entityId: ctx.orgId, data: { globalMax, tiers: tiers.length, bundles: bundles.length } });
+    await db()`update organizations set onboarding = onboarding || '{"prices": true}'::jsonb where id = ${ctx.orgId}`;
     revalidatePath("/ai/negotiation");
     return "Reglas de negociación guardadas";
   });

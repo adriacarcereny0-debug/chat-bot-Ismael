@@ -13,6 +13,11 @@ export async function notify(
   },
   sql: DbLike = db(),
 ): Promise<void> {
+  // El simulador del panel no genera avisos al equipo
+  if (n.conversationId) {
+    const [c] = await sql`select is_sandbox from conversations where id = ${n.conversationId}`;
+    if (c?.is_sandbox) return;
+  }
   // Evita duplicados: misma conversación + tipo sin leer en los últimos 30 min
   if (n.conversationId) {
     const dup = await sql`select 1 from notifications where org_id = ${n.orgId} and conversation_id = ${n.conversationId}

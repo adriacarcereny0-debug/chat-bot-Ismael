@@ -11,7 +11,7 @@ export async function listConversations(orgId: string, userId: string, f: InboxF
     select c.id, c.mode, c.status, c.priority, c.handoff_reason, c.last_message_at, c.last_message_preview, c.unread_count, c.assigned_to, c.ai_status,
            coalesce(cu.name, cu.profile_name, '+' || cu.wa_id) as customer, cu.stage, cu.wa_id
     from conversations c join customers cu on cu.id = c.customer_id
-    where c.org_id = ${orgId} and cu.erased_at is null
+    where c.org_id = ${orgId} and cu.erased_at is null and not c.is_sandbox
       ${f === "closed" ? sql`and c.status = 'closed'` : sql`and c.status <> 'closed'`}
       ${f === "human" ? sql`and c.mode = 'manual' and c.handoff_reason is not null` : sql``}
       ${f === "ai" ? sql`and c.mode in ('auto','copilot')` : sql``}
@@ -29,7 +29,7 @@ export async function inboxCounts(orgId: string, userId: string) {
       count(*) filter (where status <> 'closed')::int as all,
       count(*) filter (where status <> 'closed' and mode = 'manual' and handoff_reason is not null)::int as human,
       count(*) filter (where status <> 'closed' and assigned_to = ${userId})::int as mine
-    from conversations where org_id = ${orgId}`;
+    from conversations where org_id = ${orgId} and not is_sandbox`;
   return r;
 }
 

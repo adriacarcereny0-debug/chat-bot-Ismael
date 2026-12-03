@@ -2,7 +2,8 @@ import { db } from "@/lib/db";
 import { requirePlatformAdmin } from "@/server/auth";
 import { Badge, Input, Page, PageHeader, Panel, Select, Stat, Table, Td, Th } from "@/components/ui";
 import { ActionForm, ConfirmSubmit, SubmitButton } from "@/components/ui/client";
-import { setOrgStatus, setWaRates } from "@/server/actions/platform";
+import { setOrgStatus, setPlatformAi, setWaRates } from "@/server/actions/platform";
+import { platformAiEnabled } from "@/server/send-gate";
 import { QUEUES, queue } from "@/queue/queues";
 import { microsToMoney, relTime } from "@/lib/format";
 
@@ -37,6 +38,7 @@ export default async function AdminPage() {
       (select count(*)::int from conversations where ai_status = 'thinking' and updated_at < now() - interval '5 minutes') as stuck,
       (select coalesce(sum(cost_micros), 0)::bigint from usage_events where kind <> 'whatsapp' and created_at > now() - interval '30 days') as ai30`;
   const queues = await queueStats();
+  const platformAi = await platformAiEnabled();
   return (
     <>
       <PageHeader title="Plataforma" description="Superadministración: empresas, salud del sistema y tarifas. Las acciones quedan registradas en la auditoría de cada empresa." />
@@ -47,6 +49,18 @@ export default async function AdminPage() {
           <Stat label="Envíos fallidos 24 h" value={h.failed24} tone={h.failed24 > 0 ? "warn" : undefined} />
           <Stat label="Webhooks atascados" value={h.webhook_backlog + h.stuck} tone={h.webhook_backlog + h.stuck > 0 ? "danger" : undefined} sub="el barrido los recupera cada minuto" />
         </Panel>
+        <section className="grid gap-2">
+          <h2 className="text-[13.5px] font-semibold">Parada global de IA</h2>
+          <div className="flex flex-wrap items-center gap-3 text-[13px]">
+            {platformAi ? <Badge tone="accent">IA activa en la plataforma</Badge> : <Badge tone="danger">Parada global activa</Badge>}
+            <ActionForm action={setPlatformAi}>
+              <input type="hidden" name="enabled" value={platformAi ? "false" : "true"} />
+              {platformAi
+                ? <ConfirmSubmit message="¿Detener la IA y los envíos automáticos de TODAS las empresas?">Detener la IA en todas las empresas</ConfirmSubmit>
+                : <SubmitButton>Reactivar la IA en la plataforma</SubmitButton>}
+            </ActionForm>
+          </div>
+        </section>
         <section className="grid gap-2">
           <h2 className="text-[13.5px] font-semibold">Colas</h2>
           {queues ? (

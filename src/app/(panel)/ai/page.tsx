@@ -6,6 +6,7 @@ import { AiHeader } from "@/components/ai/header";
 import { saveAiSettings } from "@/server/actions/ai";
 import { LLM_PRICING } from "@/server/usage";
 import { providerKey } from "@/ai/providers";
+import { DEFAULT_MODELS } from "@/ai/routing";
 
 export const metadata = { title: "Asistente IA" };
 
@@ -90,13 +91,26 @@ export default async function AiPage() {
               </div>
             </Section>
             <Section title="Modelo y rendimiento" description="Proveedor intercambiable. Las claves se guardan cifradas en Ajustes → Integraciones.">
+              <div className="mb-4 grid gap-3">
+                <Checkbox name="direct_answers" defaultChecked={s.direct_answers ?? true} label="Responder sin IA cuando no hace falta (coste cero)" hint="Saludo inicial, horario, dirección y preguntas frecuentes de la base de conocimiento se contestan directamente desde tus datos." />
+                <Checkbox name="routing_enabled" defaultChecked={s.routing_enabled ?? true} label="Elegir el modelo según la dificultad de cada mensaje (recomendado)" hint="Económico para saludos y preguntas frecuentes, intermedio para la conversación comercial y avanzado sólo para negociación, pedidos grandes o casos complejos. Si el intermedio da una respuesta con datos que no cuadran, se reintenta con el avanzado antes de pasar a una persona." />
+              </div>
               <div className="grid gap-4 md:grid-cols-2">
                 <Field label="Proveedor" hint={`Anthropic: ${anthropicKey ? "clave configurada" : "sin clave"} · OpenAI: ${openaiKey ? "clave configurada" : "sin clave"}`}>
                   <Select name="provider" defaultValue={s.provider}><option value="anthropic">Anthropic</option><option value="openai">OpenAI</option></Select>
                 </Field>
-                <Field label="Modelo" hint="Identificador exacto del proveedor.">
+                <Field label="Modelo intermedio (conversación normal)" hint="Identificador exacto del proveedor. Es el único que se usa si desactivas la elección automática.">
                   <Input name="model" defaultValue={s.model} list="models" />
                   <datalist id="models">{Object.keys(LLM_PRICING).map((m) => <option key={m} value={m} />)}</datalist>
+                </Field>
+                <Field label="Modelo económico" hint={`Vacío = ${DEFAULT_MODELS[s.provider as "anthropic" | "openai"].economy}`}>
+                  <Input name="model_economy" defaultValue={s.model_economy ?? ""} list="models" placeholder={DEFAULT_MODELS[s.provider as "anthropic" | "openai"].economy} />
+                </Field>
+                <Field label="Modelo avanzado" hint={`Vacío = ${DEFAULT_MODELS[s.provider as "anthropic" | "openai"].advanced}`}>
+                  <Input name="model_advanced" defaultValue={s.model_advanced ?? ""} list="models" placeholder={DEFAULT_MODELS[s.provider as "anthropic" | "openai"].advanced} />
+                </Field>
+                <Field label="Saludo inicial sin IA (opcional)" hint="Vacío = saludo estándar con el nombre del asistente y de la tienda. Siempre debe presentarse como asistente virtual.">
+                  <Input name="greeting_message" defaultValue={s.greeting_message ?? ""} maxLength={400} />
                 </Field>
                 <Field label="Esfuerzo de razonamiento" hint="Más esfuerzo = respuestas más elaboradas, más lentas y caras.">
                   <Select name="effort" defaultValue={s.effort}><option value="low">Bajo (recomendado en chat)</option><option value="medium">Medio</option><option value="high">Alto</option></Select>

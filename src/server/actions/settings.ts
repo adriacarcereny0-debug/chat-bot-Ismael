@@ -23,7 +23,6 @@ export async function saveGeneral(_: ActionState, fd: FormData): Promise<ActionS
     } catch {
       throw new UserError("Zona horaria no válida.");
     }
-    const budget = eurToCents(fd, "ai_monthly_budget");
     const v = {
       name: z.string().min(2).max(100).parse(str(fd, "name")),
       legal_name: optStr(fd, "legal_name"),
@@ -33,11 +32,10 @@ export async function saveGeneral(_: ActionState, fd: FormData): Promise<ActionS
       store_hours_text: optStr(fd, "store_hours_text"),
       currency: z.enum(["EUR", "USD", "GBP", "MXN", "COP", "ARS", "CLP", "PEN"]).parse(str(fd, "currency")),
       retention_days: z.number().int().min(30, "Mínimo 30 días").max(3650).parse(num(fd, "retention_days")),
-      budget: z.number().int().min(0).max(10_000_000).parse(budget ?? 0),
     };
     await db()`update organizations set name = ${v.name}, legal_name = ${v.legal_name}, tax_id = ${v.tax_id}, address = ${v.address},
       store_address = ${v.store_address}, store_hours_text = ${v.store_hours_text}, timezone = ${tz}, currency = ${v.currency},
-      retention_days = ${v.retention_days}, ai_monthly_budget_cents = ${v.budget}, require_2fa = ${bool(fd, "require_2fa")}, updated_at = now()
+      retention_days = ${v.retention_days}, require_2fa = ${bool(fd, "require_2fa")}, updated_at = now()
       where id = ${ctx.orgId}`;
     await audit({ orgId: ctx.orgId, actorType: "user", actorId: ctx.user.id, action: "org.updated", entity: "organization", entityId: ctx.orgId, data: { require_2fa: bool(fd, "require_2fa"), retention_days: v.retention_days } });
     revalidatePath("/settings");

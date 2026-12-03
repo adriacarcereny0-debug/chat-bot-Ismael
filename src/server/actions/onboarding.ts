@@ -28,7 +28,7 @@ export async function createOrganization(_: ActionState, fd: FormData): Promise<
   await sql`update organizations set timezone = ${parsed.data.timezone}, currency = ${parsed.data.currency} where id = ${id}`;
   await audit({ orgId: id, actorType: "user", actorId: user.id, action: "organization.created" });
   (await cookies()).set("mb_org", id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
-  redirect("/settings/whatsapp?welcome=1");
+  redirect("/setup");
 }
 
 export async function acceptInvitation(_: ActionState, fd: FormData): Promise<ActionState> {

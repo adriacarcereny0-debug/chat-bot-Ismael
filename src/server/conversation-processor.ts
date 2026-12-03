@@ -90,7 +90,7 @@ async function checkBudgets(orgId: string, org: { timezone: string; ai_daily_bud
         priority: exceeded ? "urgent" : "high",
         title: exceeded ? `Límite ${exceeded} de gasto de IA alcanzado` : "El gasto de IA supera el 80 % del límite",
         body: `Hoy: ${(day / 100).toFixed(2)} $ de ${(org.ai_daily_budget_cents / 100).toFixed(2)} $ · Mes: ${(month / 100).toFixed(2)} $ de ${(org.ai_monthly_budget_cents / 100).toFixed(2)} $.${exceeded ? " Las conversaciones nuevas pasan a atención humana." : ""}`,
-        link: "/settings/limits",
+        link: "/settings/safety",
       });
     }
   }
@@ -203,7 +203,7 @@ async function processLocked(conversationId: string): Promise<{ status: string }
   const budget = await checkBudgets(orgId, org as unknown as { timezone: string; ai_daily_budget_cents: number; ai_monthly_budget_cents: number });
   if (budget.exceeded) {
     await sql.begin(async (tx: Tx) => {
-      await applyHandoff(tx, orgId, conversationId, "budget_exceeded", `Se ha alcanzado el límite ${budget.exceeded} de gasto de IA. Atiende manualmente o amplía el límite en Ajustes → Uso y límites.`, "high");
+      await applyHandoff(tx, orgId, conversationId, "budget_exceeded", `Se ha alcanzado el límite ${budget.exceeded} de gasto de IA. Atiende manualmente o amplía el límite en Ajustes → Seguridad comercial.`, "high");
       await markProcessed(tx);
     });
     return { status: "budget_exceeded" };

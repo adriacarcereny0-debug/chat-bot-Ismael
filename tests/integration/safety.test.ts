@@ -14,7 +14,8 @@ import { queueMessage } from "@/server/messaging";
 import { executeTool, type ToolContext } from "@/ai/tools";
 import { vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { conversationDetail } from "@/server/queries/inbox";
+import { conversationDetail, listConversations } from "@/server/queries/inbox";
+import { resetSandbox, sandboxTranscript, simulateInbound } from "@/server/simulator";
 
 const CUSTOMER = "34622222222";
 let seed: Awaited<ReturnType<typeof seedOrg>>;
@@ -304,5 +305,25 @@ describe("aislamiento entre empresas", () => {
   it("todas las tablas públicas tienen RLS activado", async () => {
     const t = await db()`select tablename from pg_tables where schemaname = 'public' and not rowsecurity and tablename <> '_migrations'`;
     expect(t.map((r) => r.tablename)).toEqual([]);
+  });
+});
+
+describe("simulador del panel", () => {
+  it("usa el procesador real pero no envía nada a Meta, no crea pedidos y no aparece en la bandeja", async () => {
+    await db()`delete from whatsapp_accounts where org_id = ${seed.orgId}`; // funciona antes de conectar WhatsApp
+    const graph = fakeGraph();
+    useFakeLLM(() => ({ text: "Tenemos varios canapés de 150. ¿Lo prefieres de madera o tapizado?" }));
+    const r = await simulateInbound(seed.orgId, "busco un canapé de 150");
+    expect(r.status).toBe("auto");
+    expect(graph.sent).toHaveLength(0);
+    const t = await sandboxTranscript(seed.orgId);
+    expect(t.messages.map((m) => [m.direction, m.status])).toEqual([["in", "received"], ["out", "simulated"]]);
+    expect(await listConversations(seed.orgId, seed.userId, "all", "")).toHaveLength(0);
+    expect((await db()`select count(*)::int as n from notifications where org_id = ${seed.orgId}`)[0].n).toBe(0);
+
+    await simulateInbound(seed.orgId, "quiero hablar con una persona");
+    expect((await db()`select count(*)::int as n from notifications where org_id = ${seed.orgId}`)[0].n).toBe(0);
+    await resetSandbox(seed.orgId);
+    expect((await sandboxTranscript(seed.orgId)).messages).toHaveLength(0);
   });
 });

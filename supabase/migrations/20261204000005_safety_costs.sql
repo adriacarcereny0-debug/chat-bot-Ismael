@@ -71,3 +71,6 @@ update public.ai_settings set model_economy = coalesce(model_economy, 'claude-ha
 
 -- Uso: nivel de modelo y respuestas sin IA
 alter table public.usage_events add column if not exists tier text;
+
+-- Pedidos duplicados: como máximo un pedido vivo por presupuesto (respaldo del bloqueo en la aplicación)
+create unique index if not exists orders_one_live_per_quote on public.orders(quote_id) where quote_id is not null and status <> 'cancelled';

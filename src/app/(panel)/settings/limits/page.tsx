@@ -13,6 +13,8 @@ export default async function LimitsPage() {
   const byModel = await sql`select kind, provider, coalesce(model, '—') as model, count(*)::int as calls, sum(input_tokens)::bigint as input, sum(output_tokens)::bigint as output,
       sum(cached_tokens)::bigint as cached, sum(units)::numeric as units, sum(cost_micros)::bigint as micros, max(currency) as currency
     from usage_events where org_id = ${ctx.orgId} and created_at >= date_trunc('month', now()) group by 1, 2, 3 order by micros desc`;
+  const byTier = await sql`select coalesce(tier, 'sin nivel') as tier, count(*)::int as calls, sum(cost_micros)::bigint as micros
+    from usage_events where org_id = ${ctx.orgId} and kind = 'llm' and created_at >= date_trunc('month', now()) group by 1 order by 2 desc`;
   const accounts = await sql`select display_phone, messaging_limit, quality_rating from whatsapp_accounts where org_id = ${ctx.orgId} and status = 'connected'`;
   const [counts] = await sql`select
       (select count(*)::int from messages where org_id = ${ctx.orgId} and direction = 'in' and created_at >= date_trunc('month', now())) as inbound,
@@ -33,7 +35,24 @@ export default async function LimitsPage() {
           <Stat label="Mensajes recibidos" value={counts.inbound.toLocaleString("es-ES")} />
           <Stat label="Respuestas IA / equipo" value={`${counts.ai_out.toLocaleString("es-ES")} / ${counts.human_out.toLocaleString("es-ES")}`} />
         </Panel>
-        {pct >= 80 && <div className="mb-6"><Notice tone={pct >= 100 ? "danger" : "warn"}>{pct >= 100 ? "Presupuesto de IA agotado: las conversaciones nuevas pasan al equipo hasta el próximo mes o hasta que amplíes el presupuesto en Empresa." : "Has consumido más del 80 % del presupuesto mensual de IA."}</Notice></div>}
+        {pct >= 80 && <div className="mb-6"><Notice tone={pct >= 100 ? "danger" : "warn"}>{pct >= 100 ? "Presupuesto de IA agotado: las conversaciones nuevas pasan al equipo hasta el próximo mes o hasta que amplíes el límite en Seguridad comercial." : "Has consumido más del 80 % del presupuesto mensual de IA."}</Notice></div>}
+        <Section title="Respuestas por nivel" description="Directas: contestadas desde tus datos sin IA (coste cero). Económico, intermedio y avanzado: el modelo elegido según la dificultad del mensaje.">
+          {byTier.length === 0 ? <p className="text-[13px] text-ink-3">Sin respuestas este mes.</p> : (
+            <Table>
+              <thead><tr><Th>Nivel</Th><Th className="text-right">Llamadas</Th><Th className="text-right">Coste</Th><Th className="text-right">Coste medio</Th></tr></thead>
+              <tbody>
+                {byTier.map((r) => (
+                  <tr key={r.tier}>
+                    <Td>{({ direct: "Directa (sin IA)", economy: "Económico", standard: "Intermedio", advanced: "Avanzado" } as Record<string, string>)[r.tier] ?? r.tier}</Td>
+                    <Td className="text-right tabular">{r.calls.toLocaleString("es-ES")}</Td>
+                    <Td className="text-right tabular">{microsToMoney(Number(r.micros), "USD")}</Td>
+                    <Td className="text-right tabular">{microsToMoney(r.calls ? Math.round(Number(r.micros) / r.calls) : 0, "USD")}</Td>
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          )}
+        </Section>
         <Section title="Consumo por modelo" description="Registrado en cada llamada con los tokens reales devueltos por el proveedor, incluida la caché de prompts.">
           {byModel.length === 0 ? <p className="text-[13px] text-ink-3">Sin consumo este mes.</p> : (
             <Table>

@@ -205,6 +205,10 @@ describe("logística y pedidos", () => {
       byAi: true,
     });
     if (!o.ok) throw new Error(o.error);
+    // Mismo presupuesto confirmado varias veces a la vez (doble clic, IA + panel): un único pedido y un único descuento de stock
+    const again = await Promise.all([1, 2, 3, 4].map(() => createOrderFromQuote(seed.orgId, qid, { address: null, slotId: null, requireConfirmation: true, byAi: false })));
+    expect(new Set(again.map((r) => (r.ok ? r.orderId : r.error)))).toEqual(new Set([o.orderId]));
+    expect((await db()`select count(*)::int as n from orders where quote_id = ${qid}`)[0].n).toBe(1);
     await expect(changeOrderStatus(seed.orgId, o.orderId, "delivered")).rejects.toThrow();
     await changeOrderStatus(seed.orgId, o.orderId, "cancelled");
     const [p] = await db()`select stock from products where id = ${seed.products.p1}`;

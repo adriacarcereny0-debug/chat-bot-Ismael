@@ -21,7 +21,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ entity: st
     rows = (await sql`select c.wa_id as telefono, coalesce(c.name, c.profile_name) as nombre, c.email, c.stage as etapa, c.intent_score as intencion,
         array_to_string(c.tags, '|') as etiquetas, case when c.marketing_opt_in then 'sí' else 'no' end as consentimiento_comercial,
         to_char(c.opted_out_at, 'YYYY-MM-DD') as baja, to_char(c.created_at, 'YYYY-MM-DD') as alta, to_char(c.last_contact_at, 'YYYY-MM-DD HH24:MI') as ultimo_contacto
-      from customers c where c.org_id = ${ctx.orgId} and c.erased_at is null order by c.created_at`) as never;
+      from customers c where c.org_id = ${ctx.orgId} and c.erased_at is null and not c.is_sandbox order by c.created_at`) as never;
   } else if (entity === "orders") {
     rows = (await sql`select o.number as pedido, to_char(o.created_at, 'YYYY-MM-DD HH24:MI') as fecha, coalesce(c.name, c.profile_name, c.wa_id) as cliente,
         o.status as estado, o.payment_status as cobro, to_char(o.subtotal_cents / 100.0, 'FM999999990.00') as subtotal,

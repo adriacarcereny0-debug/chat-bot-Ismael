@@ -32,9 +32,8 @@ export default async function GeneralSettingsPage() {
               <Field label="Moneda"><Select name="currency" defaultValue={o.currency}>{["EUR", "USD", "GBP", "MXN", "COP", "ARS", "CLP", "PEN"].map((c) => <option key={c}>{c}</option>)}</Select></Field>
             </div>
           </Section>
-          <Section title="Control de costes y seguridad">
+          <Section title="Datos y acceso" description="Los límites de gasto de IA, la parada de emergencia y el modo prueba están en «Seguridad comercial».">
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Presupuesto mensual de IA (USD)" hint="Los proveedores de IA facturan en dólares. Al alcanzarlo, la IA deja de responder y las conversaciones pasan al equipo."><Input name="ai_monthly_budget" inputMode="decimal" defaultValue={(o.ai_monthly_budget_cents / 100).toString()} /></Field>
               <Field label="Conservar conversaciones (días)" hint="Pasado este plazo se borra el contenido de los mensajes y sus archivos."><Input name="retention_days" type="number" min={30} max={3650} defaultValue={o.retention_days} /></Field>
               <div className="md:col-span-2"><Checkbox name="require_2fa" defaultChecked={o.require_2fa} label="Exigir verificación en dos pasos a todo el equipo" hint="Quien no la tenga activada deberá configurarla al entrar." /></div>
             </div>

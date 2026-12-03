@@ -7,6 +7,7 @@ export function SettingsHeader({ active, title = "Ajustes", description, tabs = 
         { href: "/settings", label: "Empresa" },
         { href: "/settings/team", label: "Equipo" },
         { href: "/settings/whatsapp", label: "WhatsApp" },
+        { href: "/settings/safety", label: "Seguridad comercial" },
         { href: "/settings/integrations", label: "Integraciones" },
         { href: "/settings/security", label: "Seguridad" },
         { href: "/settings/quick-replies", label: "Respuestas rápidas" },

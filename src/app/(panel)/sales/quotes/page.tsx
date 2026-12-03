@@ -16,7 +16,7 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   const rows = await sql`select q.id, q.number, q.status, q.total_cents, q.valid_until, q.created_at, q.created_by_ai, cu.name, cu.profile_name, cu.wa_id,
       (select o.id from orders o where o.quote_id = q.id limit 1) as order_id
     from quotes q join customers cu on cu.id = q.customer_id
-    where q.org_id = ${ctx.orgId} ${status ? sql`and q.status = ${status}` : sql``}
+    where q.org_id = ${ctx.orgId} and not cu.is_sandbox ${status ? sql`and q.status = ${status}` : sql``}
     order by (q.status = 'pending_approval') desc, q.created_at desc limit 200`;
   return (
     <>

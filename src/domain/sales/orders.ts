@@ -176,6 +176,11 @@ export async function createOrderFromQuote(
   const status = args.requireConfirmation ? "pending_confirmation" : "pending_payment";
 
   const result = await sql.begin(async (tx: Tx) => {
+    // Pedidos duplicados: el presupuesto se bloquea y se vuelve a comprobar dentro de la
+    // transacción (dos peticiones simultáneas —IA y panel, o un doble clic— crean un solo pedido).
+    await tx`select id from quotes where id = ${quoteId} for update`;
+    const [dup] = await tx`select id, number from orders where quote_id = ${quoteId} and status <> 'cancelled' limit 1`;
+    if (dup) return { orderId: dup.id as string, number: dup.number as string, slotBooked: false, duplicate: true };
     const number = await nextNumber(tx, orgId, "V");
     let slotBooked = false;
     let deliveryDate: string | null = null;
@@ -207,9 +212,13 @@ export async function createOrderFromQuote(
         values (${orgId}, ${quote.customer_id}, ${args.address.recipientName}, ${args.address.line1}, ${args.address.line2 ?? null}, ${args.address.city},
                 ${args.address.province ?? null}, ${args.address.postalCode}, ${args.address.floor ?? null}, ${args.address.hasElevator ?? null}, ${args.address.notes ?? null})`;
     }
-    return { orderId: o.id as string, number, slotBooked };
+    return { orderId: o.id as string, number, slotBooked, duplicate: false };
   });
-  return { ok: true, ...result, totalCents: total, status, priceChanged };
+  if (result.duplicate) {
+    const [o] = await sql`select total_cents, status from orders where id = ${result.orderId}`;
+    return { ok: true, orderId: result.orderId, number: result.number, totalCents: o.total_cents, status: o.status, priceChanged: false, slotBooked: false };
+  }
+  return { ok: true, orderId: result.orderId, number: result.number, slotBooked: result.slotBooked, totalCents: total, status, priceChanged };
 }
 
 export const ORDER_STATUS_LABEL: Record<string, string> = {

@@ -30,9 +30,12 @@ export async function directAnswer(d: DirectInput, sql: DbLike = db()): Promise<
 
   if (isGreeting(t)) {
     if (d.firstContact) {
-      const body =
-        d.greetingMessage?.trim() ||
-        `¡Hola! Soy ${d.assistantName}, el asistente virtual de ${d.orgName}. Cuéntame qué mueble buscas (tipo, medidas o estilo) y te ayudo a encontrarlo. Si prefieres hablar con una persona del equipo, dímelo cuando quieras.`;
+      const custom = d.greetingMessage?.trim();
+      // Un saludo personalizado debe dejar claro que responde un asistente automático
+      const disclosed = custom && /virtual|autom[aá]tic|\bia\b|inteligencia artificial|\bbot\b|chatbot/i.test(custom);
+      const body = custom
+        ? disclosed ? custom : `${custom}\n\n(Te atiende ${d.assistantName}, el asistente virtual de ${d.orgName}.)`
+        : `¡Hola! Soy ${d.assistantName}, el asistente virtual de ${d.orgName}. Cuéntame qué mueble buscas (tipo, medidas o estilo) y te ayudo a encontrarlo. Si prefieres hablar con una persona del equipo, dímelo cuando quieras.`;
       return { body, kind: "greeting" };
     }
     return { body: "¡Hola de nuevo! ¿En qué te puedo ayudar?", kind: "greeting" };

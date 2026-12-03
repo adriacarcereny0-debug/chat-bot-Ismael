@@ -41,3 +41,16 @@ export async function setWaRates(_: ActionState, fd: FormData): Promise<ActionSt
     return "Tarifas actualizadas (se aplican a mensajes nuevos)";
   });
 }
+
+/** Parada global: detiene la IA y todos los envíos automáticos de TODAS las empresas. */
+export async function setPlatformAi(_: ActionState, fd: FormData): Promise<ActionState> {
+  return guard(async (uid) => {
+    const enabled = str(fd, "enabled") === "true";
+    const sql = db();
+    await sql`insert into platform_flags(key, value, updated_by, updated_at) values ('ai_enabled', ${sql.json(enabled)}, ${uid}, now())
+      on conflict (key) do update set value = excluded.value, updated_by = excluded.updated_by, updated_at = now()`;
+    if (!enabled) await sql`update messages set status = 'cancelled', error = 'Parada global de la plataforma' where direction = 'out' and status = 'queued' and sender in ('ai', 'automation')`;
+    revalidatePath("/", "layout");
+    return enabled ? "IA reactivada en la plataforma" : "Parada global activada: ninguna empresa envía mensajes automáticos";
+  });
+}

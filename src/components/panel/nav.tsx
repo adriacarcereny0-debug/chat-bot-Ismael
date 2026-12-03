@@ -3,9 +3,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import clsx from "clsx";
-import { Bell, Boxes, Bot, ChartNoAxesColumn, Inbox, KanbanSquare, Menu, Receipt, Settings, Shield, Truck, Workflow, X } from "lucide-react";
+import { Bell, Boxes, Bot, ChartNoAxesColumn, Inbox, KanbanSquare, ListChecks, Menu, Receipt, Settings, Shield, Truck, Workflow, X } from "lucide-react";
 
-const ICONS = { home: ChartNoAxesColumn, inbox: Inbox, crm: KanbanSquare, products: Boxes, sales: Receipt, ai: Bot, automations: Workflow, logistics: Truck, settings: Settings, admin: Shield, bell: Bell };
+const ICONS = { home: ChartNoAxesColumn, inbox: Inbox, crm: KanbanSquare, products: Boxes, sales: Receipt, ai: Bot, automations: Workflow, logistics: Truck, settings: Settings, admin: Shield, bell: Bell, setup: ListChecks };
 export type NavItem = { href: string; label: string; icon: keyof typeof ICONS; badge?: number; urgent?: boolean };
 
 export function Nav({ items, header, footer }: { items: NavItem[]; header: React.ReactNode; footer: React.ReactNode }) {

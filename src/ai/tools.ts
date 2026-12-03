@@ -486,6 +486,14 @@ async function run(name: ToolName, input: any, ctx: ToolContext): Promise<unknow
       const i = input as z.infer<typeof schemas.create_order>;
       const [quote] = await sql`select id, customer_id, postal_code from quotes where org_id = ${ctx.orgId} and number = ${i.quote_number.trim().toUpperCase()}`;
       if (!quote || quote.customer_id !== ctx.customerId) return { error: "Presupuesto no encontrado para este cliente" };
+      const [sandbox] = await sql`select 1 from conversations where id = ${ctx.conversationId} and is_sandbox`;
+      if (sandbox) {
+        // Simulador: se valida todo pero no se registra el pedido, no se toca el stock ni se cobra
+        const [q] = await sql`select total_cents from quotes where id = ${quote.id}`;
+        ctx.verifiedAmounts.add(q.total_cents);
+        ctx.state.order = { id: "simulado", number: "PRUEBA" };
+        return { pedido: "PRUEBA (simulado)", total: formatMoney(q.total_cents, cur), nota: "Simulador del panel: el pedido NO se registra, no se descuenta stock ni se genera enlace de pago. Con un cliente real aquí se crearía el pedido." };
+      }
       if (i.email) await sql`update customers set email = ${i.email} where id = ${ctx.customerId} and org_id = ${ctx.orgId}`;
       const requireConfirmation = ctx.settings.require_seller_confirmation || !ctx.settings.allow_payment_links;
       const res = await createOrderFromQuote(ctx.orgId, quote.id, {

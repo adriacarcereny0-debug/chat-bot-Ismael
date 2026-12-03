@@ -23,7 +23,7 @@ export default async function CrmPage({ searchParams }: { searchParams: Promise<
                  (select q.total_cents from quotes q where q.customer_id = cu.id and q.status in ('sent','draft','pending_approval') order by q.created_at desc limit 1)) as value_cents,
         row_number() over (partition by cu.stage order by cu.last_contact_at desc nulls last) as rn
       from customers cu
-      where cu.org_id = ${ctx.orgId} and cu.erased_at is null
+      where cu.org_id = ${ctx.orgId} and cu.erased_at is null and not cu.is_sandbox
         ${q ? sql`and (cu.name ilike ${like} or cu.profile_name ilike ${like} or cu.wa_id like ${like} or cu.email ilike ${like} or ${q.toLowerCase()} = any(cu.tags))` : sql``}
     ) x where rn <= 60`;
   const cards: Card[] = rows.map((r) => ({

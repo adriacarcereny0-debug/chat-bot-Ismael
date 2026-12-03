@@ -25,6 +25,10 @@ function pricingFor(model: string) {
   return base ? LLM_PRICING[base] : UNKNOWN_MODEL_PRICING;
 }
 
+export function pricingKnown(model: string): boolean {
+  return pricingFor(model) !== UNKNOWN_MODEL_PRICING;
+}
+
 /** Transcripción y embeddings (USD). Verificar con la tarifa vigente de OpenAI. */
 export const TRANSCRIPTION_USD_PER_MIN: Record<string, number> = { "gpt-4o-mini-transcribe": 0.003, "gpt-4o-transcribe": 0.006, "whisper-1": 0.006 };
 export const EMBEDDING_USD_PER_MTOK: Record<string, number> = { "text-embedding-3-small": 0.02, "text-embedding-3-large": 0.13 };
