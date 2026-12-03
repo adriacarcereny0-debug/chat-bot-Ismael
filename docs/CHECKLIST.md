@@ -80,7 +80,7 @@ Estados:
 | Anthropic | ☐ pendiente de clave |
 | OpenAI (audio y embeddings) | ☐ pendiente de clave |
 | Stripe (pago de prueba y webhook) | ☐ pendiente de clave de pruebas |
-| Vercel | ☐ pendiente de proyecto |
+| Vercel | ◐ proyecto `mueblebot-staging` creado y compilando en Vercel (https://mueblebot-staging-adriaprojects.vercel.app); faltan las variables de BD, Redis, Supabase, Meta y Stripe |
 | Railway (worker + Redis) | ☐ pendiente de proyecto |
 | PostgreSQL 16 + Redis 7 locales | ☑ probados (pruebas de integración y e2e) |
 
@@ -102,10 +102,7 @@ Sigue [STAGING.md](STAGING.md) paso a paso. Resumen:
    - copiar las cadenas de conexión y las claves a Vercel y Railway;
    - ejecutar las migraciones.
 2. **Railway**: crear el proyecto con Redis y el worker desde este repositorio, y pegar las variables.
-3. **Vercel**:
-   - crear el proyecto;
-   - pegar las variables;
-   - desactivar la protección de despliegue en staging para los webhooks.
+3. **Vercel**: el proyecto `mueblebot-staging` ya está creado, con `APP_ENV`, `APP_URL`, `ENCRYPTION_KEY`, `META_WEBHOOK_VERIFY_TOKEN` y la configuración básica. Falta pegar las variables de Supabase, Redis, Meta y Stripe y pulsar *Redeploy*.
 4. **Meta**:
    - crear la app de desarrollo;
    - añadir tu móvil como destinatario de prueba;

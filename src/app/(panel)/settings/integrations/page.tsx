@@ -15,6 +15,42 @@ const PROVIDERS = [
   { id: "stripe", name: "Stripe", use: "Enlaces de pago (Stripe Checkout) y confirmación automática del cobro.", placeholder: "sk_live_… o rk_live_…", platform: "STRIPE_SECRET_KEY" },
 ] as const;
 
+/** Guía para el dueño de la tienda: cómo obtener cada clave sin conocimientos técnicos. */
+const GUIDES: Record<string, { steps: string[]; cost: string }> = {
+  anthropic: {
+    steps: [
+      "Entra en console.anthropic.com y crea una cuenta con el correo de la tienda.",
+      "Menú «Settings» → «Billing»: añade una tarjeta y compra crédito (con 10–20 $ hay para empezar). Activa la recarga automática si no quieres que la IA se pare al agotarse.",
+      "Menú «Settings» → «Limits»: pon un límite de gasto mensual como red de seguridad.",
+      "Menú «API keys» → «Create Key», ponle de nombre «WhatsApp tienda» y pulsa «Create».",
+      "Pulsa el botón de copiar (la clave empieza por sk-ant-). Sólo se muestra una vez.",
+      "Pégala aquí abajo en «Clave API» y pulsa «Verificar y guardar». Si sale en verde, ya está.",
+    ],
+    cost: "Pagas a Anthropic directamente según el uso. Orientativo: unos 0,09 $ por conversación de venta; los saludos, horarios y preguntas frecuentes no gastan nada.",
+  },
+  openai: {
+    steps: [
+      "Entra en platform.openai.com y crea una cuenta.",
+      "Menú «Settings» → «Billing»: añade una tarjeta y compra crédito (5–10 $ duran mucho: sólo se usa para audios y búsquedas).",
+      "Menú «Settings» → «Limits»: pon un presupuesto mensual.",
+      "Menú «API keys» → «Create new secret key», nombre «WhatsApp tienda» → «Create secret key».",
+      "Copia la clave (empieza por sk-). Sólo se muestra una vez.",
+      "Pégala aquí abajo y pulsa «Verificar y guardar».",
+    ],
+    cost: "Opcional pero recomendada: sin ella el asistente no entiende las notas de voz. Orientativo: 0,003 $ por minuto de audio.",
+  },
+  stripe: {
+    steps: [
+      "Entra en dashboard.stripe.com y crea la cuenta de la tienda (te pedirá los datos de la empresa y la cuenta bancaria para cobrar).",
+      "Arriba a la derecha, «Developers» → «API keys»: copia la «Secret key» (sk_live_…). Para probar primero, activa «Test mode» y usa la sk_test_….",
+      "Pégala aquí abajo en «Clave secreta».",
+      "«Developers» → «Webhooks» → «Add endpoint»: pega la dirección que aparece debajo, marca los cuatro eventos indicados y guarda.",
+      "En ese webhook, «Signing secret» → «Reveal»: copia el whsec_… y pégalo en «Secreto de firma del webhook». Pulsa «Verificar y guardar».",
+    ],
+    cost: "Stripe cobra su comisión por cada pago; el dinero va directo a la cuenta de la tienda.",
+  },
+};
+
 export default async function IntegrationsPage() {
   const ctx = await requirePage("admin");
   const sql = db();
@@ -36,6 +72,13 @@ export default async function IntegrationsPage() {
                     : platform[p.id] ? <><Badge tone="info">Clave de la plataforma</Badge> <span className="text-ink-2">El consumo se factura a través de la plataforma.</span></>
                     : <><Badge tone="warn">Sin configurar</Badge> <span className="text-ink-2">{p.id === "anthropic" ? "La IA no puede responder." : p.id === "openai" ? "No se transcriben audios; búsqueda sólo por texto." : "No se pueden generar enlaces de pago."}</span></>}
                 </p>
+                {!c && (
+                  <details className="rounded-md border border-line bg-subtle px-3 py-2 text-[13px]" open={!platform[p.id]}>
+                    <summary className="cursor-pointer font-medium">Cómo conseguir la clave de {p.name} (paso a paso)</summary>
+                    <ol className="mt-2 grid list-decimal gap-1 pl-5 text-ink-2">{GUIDES[p.id].steps.map((t, i) => <li key={i}>{t}</li>)}</ol>
+                    <p className="mt-2 text-[12.5px] text-ink-3">{GUIDES[p.id].cost} La clave se guarda cifrada y nadie del equipo puede volver a verla; no la envíes nunca por WhatsApp ni por correo.</p>
+                  </details>
+                )}
                 <ActionForm action={saveCredential} resetOnSuccess className="grid gap-2">
                   <input type="hidden" name="provider" value={p.id} />
                   <div className="grid gap-2 md:grid-cols-2">
