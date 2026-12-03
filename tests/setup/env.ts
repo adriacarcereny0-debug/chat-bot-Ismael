@@ -1,0 +1,11 @@
+const base = (process.env.TEST_ADMIN_DATABASE_URL ?? "postgres://postgres:postgres@localhost:5432/postgres").replace(/\/[^/]*$/, "/mb_test");
+(process.env as Record<string, string>).NODE_ENV = "test";
+process.env.DATABASE_URL = base;
+process.env.REDIS_URL = process.env.TEST_REDIS_URL ?? "redis://localhost:6379/5";
+process.env.ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
+process.env.META_APP_SECRET = "test-app-secret";
+process.env.META_WEBHOOK_VERIFY_TOKEN = "verify-me";
+process.env.META_GRAPH_BASE_URL = "https://graph.test";
+process.env.APP_URL = "https://app.test";
+process.env.LOG_LEVEL = "silent";
+process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
