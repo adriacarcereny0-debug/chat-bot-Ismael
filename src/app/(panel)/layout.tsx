@@ -5,6 +5,7 @@ import { requirePage, can } from "@/server/auth";
 import { signOut } from "@/server/actions/session";
 import { Nav, type NavItem } from "@/components/panel/nav";
 import { OrgSwitcher } from "@/components/panel/org-switcher";
+import { DesktopAlerts } from "@/components/panel/alerts";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
                 WhatsApp sin conectar
               </Link>
             )}
+            <DesktopAlerts />
             {ctx.user.dev && <p className="px-2 text-[11.5px] text-warn">Acceso de desarrollo</p>}
             <div className="flex items-center gap-2 px-2 py-1">
               <span className="min-w-0 flex-1 truncate text-[12px] text-ink-2" title={ctx.user.email}>
