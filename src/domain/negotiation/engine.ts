@@ -14,6 +14,8 @@ export interface NegotiationSettings {
   quantityTiers: { min_qty: number; discount_pct: number }[];
   bundleRules: { name: string; category_slugs: string[]; discount_pct: number }[];
   maxConcessions: number;
+  /** Portes base gratis a partir de este importe neto (la subida y el montaje se cobran aparte). */
+  freeShippingAboveCents?: number | null;
 }
 
 export interface NegotiationItem {

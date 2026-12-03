@@ -44,6 +44,7 @@ export async function loadNegotiationSettings(orgId: string, sql: DbLike = db())
     quantityTiers: (s?.quantity_tiers as NegotiationSettings["quantityTiers"]) ?? [],
     bundleRules: (s?.bundle_rules as NegotiationSettings["bundleRules"]) ?? [],
     maxConcessions: Number(s?.max_concessions ?? 2),
+    freeShippingAboveCents: (s?.shipping_discount as { free_above_cents?: number | null } | undefined)?.free_above_cents ?? null,
   };
 }
 

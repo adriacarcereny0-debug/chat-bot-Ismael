@@ -73,6 +73,11 @@ export async function buildQuote(orgId: string, items: CartItemInput[], delivery
     await loadZones(orgId, sql),
   );
   if (!shipping.ok) return { ok: false, errors: [shipping.message], needs: shipping.reason };
+  const reasons = [...auto.automaticReasons];
+  if (settings.freeShippingAboveCents && net >= settings.freeShippingAboveCents && shipping.shippingCents > 0) {
+    shipping.shippingCents = 0;
+    reasons.push("Portes gratis por importe de compra");
+  }
   const shippingCents = shipping.shippingCents + shipping.upstairsCents;
   return {
     ok: true,
@@ -85,7 +90,7 @@ export async function buildQuote(orgId: string, items: CartItemInput[], delivery
       shippingCents,
       assemblyCents: shipping.assemblyCents,
       totalCents: net + shippingCents + shipping.assemblyCents,
-      automaticReasons: auto.automaticReasons,
+      automaticReasons: reasons,
     },
   };
 }

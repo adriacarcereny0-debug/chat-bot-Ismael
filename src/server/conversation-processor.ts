@@ -129,7 +129,7 @@ async function processLocked(conversationId: string): Promise<{ status: string }
     await markProcessed();
     return { status: "org_inactive" };
   }
-  const [settings] = (await sql`select * from ai_settings where org_id = ${orgId}`) as unknown as AiSettingsRow[];
+  const [settings] = (await sql`select a.*, n.special_conditions from ai_settings a left join negotiation_settings n on n.org_id = a.org_id where a.org_id = ${orgId}`) as unknown as AiSettingsRow[];
   const [customer] = await sql`select * from customers where id = ${conv.customer_id}`;
   const account = await accountById(conv.whatsapp_account_id);
 

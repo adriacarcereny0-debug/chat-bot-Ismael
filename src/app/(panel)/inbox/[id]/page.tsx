@@ -77,7 +77,7 @@ export default async function ConversationPage({ params, searchParams }: { param
         )}
 
         <AutoScroll count={d.messages.length}>
-          {d.messages.length === 0 ? <p className="text-center text-[12.5px] text-ink-3">Sin mensajes.</p> : <MessageList messages={d.messages as never} tz={ctx.org.timezone} />}
+          {d.messages.length === 0 ? <p className="text-center text-[12.5px] text-ink-3">Sin mensajes.</p> : <MessageList messages={d.messages as never} tz={ctx.org.timezone} canTeach={can(ctx, "manager")} />}
           {c.ai_status === "thinking" && <p className="mx-auto mt-3 max-w-3xl text-[12px] text-accent">La IA está preparando una respuesta…</p>}
         </AutoScroll>
 

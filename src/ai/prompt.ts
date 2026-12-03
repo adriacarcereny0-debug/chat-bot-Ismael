@@ -23,6 +23,8 @@ export interface AiSettingsRow {
   allow_payment_links: boolean;
   require_seller_confirmation: boolean;
   handoff_rules: Record<string, unknown>;
+  /** De negotiation_settings: texto informativo, no altera cálculos. */
+  special_conditions?: string | null;
 }
 
 export interface OrgRow {
@@ -120,6 +122,7 @@ ${s.shipping_policy ? `Política de envíos: ${s.shipping_policy}` : ""}
 ${s.return_policy ? `Política de devoluciones: ${s.return_policy}` : ""}
 ${s.payment_methods ? `Formas de pago: ${s.payment_methods}` : ""}
 ${s.sales_goals ? `Objetivos comerciales: ${s.sales_goals}` : ""}
+${s.special_conditions ? `Condiciones especiales de venta (informativas; los importes los calculan siempre las herramientas): ${s.special_conditions}` : ""}
 
 # Instrucciones del propietario
 ${s.custom_instructions || "(ninguna)"}`

@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { Check, CheckCheck, Clock, FileText, AlertCircle, Bot, Smartphone, Zap, User } from "lucide-react";
 import { dateTime } from "@/lib/format";
+import { ApproveReply } from "./approve-reply";
 
 type Msg = {
   id: string;
@@ -38,7 +39,7 @@ function dayLabel(d: Date, tz: string) {
   return new Date(d).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: tz });
 }
 
-export function MessageList({ messages, tz }: { messages: Msg[]; tz: string }) {
+export function MessageList({ messages, tz, canTeach = false }: { messages: Msg[]; tz: string; canTeach?: boolean }) {
   let lastDay = "";
   return (
     <ol className="mx-auto grid max-w-3xl gap-1.5">
@@ -79,6 +80,7 @@ export function MessageList({ messages, tz }: { messages: Msg[]; tz: string }) {
                 {m.status === "failed" && m.error && <p className="mt-1 text-[12px] text-danger">No entregado: {m.error}</p>}
                 <p className="mt-1 flex items-center justify-end gap-1 text-[10.5px] text-ink-3" title={dateTime(m.created_at, tz)}>
                   {tools?.length ? <span className="mr-auto truncate" title={tools.join(", ")}>{tools.length} consulta(s) al sistema</span> : null}
+                  {canTeach && m.sender === "agent" && m.type === "text" && m.body && m.status !== "failed" && <ApproveReply messageId={m.id} />}
                   {new Date(m.created_at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: tz })}
                   {out && <StatusIcon s={m.status} />}
                 </p>
