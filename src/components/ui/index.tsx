@@ -50,13 +50,34 @@ export function Checkbox({ label, hint, ...p }: ComponentProps<"input"> & { labe
   );
 }
 
-export function Field({ label, hint, children, className, htmlFor }: { label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string; htmlFor?: string }) {
+export function Field({ label, hint, children, className, htmlFor, group }: { label: ReactNode; hint?: ReactNode; children: ReactNode; className?: string; htmlFor?: string; group?: boolean }) {
+  if (group) {
+    return (
+      <fieldset className={clsx("grid gap-1", className)}>
+        <legend className="mb-1 text-[12px] font-medium text-ink-2">{label}</legend>
+        {children}
+        {hint && <p className="text-[12px] text-ink-3">{hint}</p>}
+      </fieldset>
+    );
+  }
+  if (htmlFor) {
+    return (
+      <div className={clsx("grid gap-1", className)}>
+        <label htmlFor={htmlFor} className="text-[12px] font-medium text-ink-2">
+          {label}
+        </label>
+        {children}
+        {hint && <p className="text-[12px] text-ink-3">{hint}</p>}
+      </div>
+    );
+  }
+  // Sin htmlFor, la etiqueta envuelve el control para asociarlos de forma implícita (accesibilidad)
   return (
     <div className={clsx("grid gap-1", className)}>
-      <label htmlFor={htmlFor} className="text-[12px] font-medium text-ink-2">
-        {label}
+      <label className="grid gap-1">
+        <span className="text-[12px] font-medium text-ink-2">{label}</span>
+        {children}
       </label>
-      {children}
       {hint && <p className="text-[12px] text-ink-3">{hint}</p>}
     </div>
   );

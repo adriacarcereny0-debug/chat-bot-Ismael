@@ -60,7 +60,7 @@ export default async function SlotsPage() {
               <Field label="Desde"><Input type="date" name="from" defaultValue={today} required /></Field>
               <Field label="Hasta"><Input type="date" name="to" defaultValue={in30} required /></Field>
             </div>
-            <Field label="Días de reparto">
+            <Field group label="Días de reparto">
               <div className="flex gap-3">{DAYS.map(([k, l]) => <Checkbox key={k} name="days" value={k} defaultChecked={!["sat", "sun"].includes(k)} label={l} />)}</div>
             </Field>
             <Field label="Franjas horarias" hint="Separadas por comas: 09:00-14:00, 16:00-20:00"><Input name="windows" defaultValue="09:00-14:00, 16:00-20:00" required /></Field>

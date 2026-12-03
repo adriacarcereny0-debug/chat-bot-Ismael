@@ -34,7 +34,7 @@ export default async function AiPage() {
                   <Select name="tone" defaultValue={s.tone}><option value="formal">Formal (usted)</option><option value="cercano">Cercano (tú)</option><option value="muy_cercano">Muy cercano</option></Select>
                 </Field>
                 <Field label="Personalidad" className="md:col-span-2"><Textarea name="personality" rows={2} defaultValue={s.personality} maxLength={600} /></Field>
-                <Field label="Idiomas en los que puede atender" className="md:col-span-2" hint="Responde en el idioma del cliente si está en la lista; si no, en el primero.">
+                <Field group label="Idiomas en los que puede atender" className="md:col-span-2" hint="Responde en el idioma del cliente si está en la lista; si no, en el primero.">
                   <div className="flex flex-wrap gap-x-4">
                     {LANGS.map(([k, l]) => <Checkbox key={k} name="languages" value={k} defaultChecked={(s.languages as string[]).includes(k)} label={l} />)}
                   </div>

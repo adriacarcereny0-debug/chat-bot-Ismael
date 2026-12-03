@@ -1,0 +1,11 @@
+node_modules
+.next
+.env
+.env*.local
+tests
+coverage
+playwright-report
+test-results
+dump.rdb
+*.tsbuildinfo
+.git

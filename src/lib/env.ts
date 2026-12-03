@@ -28,7 +28,6 @@ const schema = z.object({
   EMBEDDING_MODEL: z.string().default("text-embedding-3-small"),
   STRIPE_SECRET_KEY: z.string().optional(),
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
-  CRON_SECRET: z.string().optional(),
   LOG_LEVEL: z.enum(["silent", "fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
   WORKER_CONCURRENCY: z.coerce.number().int().positive().default(25),
   WA_SEND_RATE_PER_SECOND: z.coerce.number().int().positive().default(20),
