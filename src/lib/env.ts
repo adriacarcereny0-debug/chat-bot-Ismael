@@ -7,6 +7,8 @@ import { z } from "zod";
  */
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  /** Entorno lógico: staging usa recursos separados de producción y nunca cobra de verdad. */
+  APP_ENV: z.enum(["local", "staging", "production"]).default("local"),
   APP_URL: z.string().url().default("http://localhost:3000"),
   DATABASE_URL: z.string().min(1),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
@@ -47,8 +49,15 @@ export function env(): Env {
   if (parsed.data.NODE_ENV === "production" && parsed.data.DEV_AUTH_BYPASS_EMAIL) {
     throw new Error("DEV_AUTH_BYPASS_EMAIL no está permitido en producción");
   }
+  if (parsed.data.APP_ENV !== "production" && isLiveStripeKey(parsed.data.STRIPE_SECRET_KEY)) {
+    throw new Error("Fuera de producción sólo se admiten claves de Stripe de pruebas (sk_test_/rk_test_)");
+  }
   cached = parsed.data;
   return cached;
+}
+
+export function isLiveStripeKey(key: string | null | undefined): boolean {
+  return !!key && /^(sk|rk)_live_/.test(key);
 }
 
 export function resetEnvCache() {

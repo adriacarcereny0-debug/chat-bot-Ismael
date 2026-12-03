@@ -20,7 +20,7 @@ export default async function SafetyPage() {
   const [pending] = await sql`select count(*)::int as n from conversations where org_id = ${ctx.orgId} and status = 'open' and mode = 'manual' and handoff_reason = 'ai_disabled'`;
   const held = await sql`select m.created_at, m.status, m.sender, m.error, left(coalesce(m.body, ''), 80) as body, coalesce(cu.name, cu.profile_name, '+' || cu.wa_id) as customer
     from messages m join conversations c on c.id = m.conversation_id join customers cu on cu.id = c.customer_id
-    where m.org_id = ${ctx.orgId} and m.direction = 'out' and m.status in ('cancelled', 'simulated') and m.created_at > now() - interval '7 days'
+    where m.org_id = ${ctx.orgId} and not c.is_sandbox and m.direction = 'out' and m.status in ('cancelled', 'simulated') and m.created_at > now() - interval '7 days'
     order by m.created_at desc limit 15`;
   const admin = can(ctx, "admin");
   const usd = (c: number) => `${(c / 100).toFixed(2)} $`;

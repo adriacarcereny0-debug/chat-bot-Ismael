@@ -79,6 +79,8 @@ Variables opcionales: `TEST_ADMIN_DATABASE_URL` (por defecto `postgres://postgre
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Despliegue en Vercel + Railway + Supabase |
 | [docs/SECURITY.md](docs/SECURITY.md) | Seguridad, RGPD y retención |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Copias de seguridad, restauración, monitorización y resolución de incidencias |
+| [docs/STAGING.md](docs/STAGING.md) | **Staging paso a paso** (Supabase, Railway, Vercel, Meta, Stripe, IA) y plan de validación real |
+| [docs/CHECKLIST.md](docs/CHECKLIST.md) | **Lista de entrega**: implementado · probado con servicios reales · pendiente · acciones tuyas |
 | [docs/PENDING.md](docs/PENDING.md) | **Lo que queda por validar con credenciales y permisos externos** |
 
 ## Estructura

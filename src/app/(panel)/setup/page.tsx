@@ -55,9 +55,11 @@ export default async function SetupPage() {
               })}
               {sim.conversation?.mode === "manual" && <p className="justify-self-center text-[12px] text-warn">La conversación pasó al equipo{sim.conversation.handoff_reason ? ` (${sim.conversation.handoff_reason})` : ""}. Con un cliente real recibirías un aviso.</p>}
             </div>
-            <ActionForm action={simulatorSend} resetOnSuccess className="flex gap-2 [&>p]:basis-full">
-              <Input name="text" placeholder="Escribe como un cliente…" maxLength={1000} required className="flex-1" aria-label="Mensaje de prueba" autoComplete="off" />
-              <SubmitButton pendingText="Pensando…">Enviar</SubmitButton>
+            <ActionForm action={simulatorSend} resetOnSuccess className="grid gap-2">
+              <div className="flex gap-2">
+                <div className="min-w-0 flex-1"><Input name="text" placeholder="Escribe como un cliente…" maxLength={1000} required aria-label="Mensaje de prueba" autoComplete="off" /></div>
+                <SubmitButton pendingText="Pensando…">Enviar</SubmitButton>
+              </div>
             </ActionForm>
             {sim.messages.length > 0 && (
               <ActionForm action={simulatorReset}>

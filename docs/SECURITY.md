@@ -43,7 +43,32 @@ Rotar `ENCRYPTION_KEY` invalida las credenciales guardadas, que habría que volv
 - Las herramientas sólo operan sobre el cliente y la empresa de la conversación. Los identificadores que proponga el modelo se comprueban contra ellos.
 - **Guarda de datos**: importes y fechas de la respuesta deben proceder de los resultados de herramientas. Si no, se pide una corrección; si persiste, la respuesta se bloquea y la conversación pasa a humano.
 - Los descuentos fuera de margen **no se pueden conceder desde la IA**: generan una solicitud que debe aprobar una persona con rol `manager` o superior. El precio aprobado queda firmado en el estado de la conversación con quién lo aprobó, y el backend lo vuelve a comprobar al crear el pedido.
-- **Límite de gasto mensual** de IA por empresa: al superarlo, las conversaciones pasan a humano en lugar de seguir consumiendo.
+- **Límites de gasto diario y mensual** de IA por empresa: al superarlos, las conversaciones pasan a humano en lugar de seguir consumiendo.
+
+## Puerta de envío (`src/server/send-gate.ts`)
+
+Cada mensaje automático (IA o automatización) se vuelve a evaluar justo antes de llamar a Meta, aunque se generara antes. Así se cubren las carreras entre el worker y las personas.
+
+| Situación | Resultado |
+| --- | --- |
+| Cliente dado de baja | Se cancela. Sólo se responde si el cliente vuelve a escribir después de la baja (atención, no comercial). |
+| Conversación en manual | Se cancela todo lo creado antes de que una persona tomara el control (`manual_since`). Las automatizaciones nunca salen en manual. |
+| Un vendedor respondió (panel o móvil) después de generarse el mensaje | Se cancela |
+| IA en pausa en la conversación | Se cancela |
+| Parada de emergencia (empresa o plataforma) | Se cancela todo lo automático |
+| Modo prueba y número no autorizado, o simulador del panel | Se simula: queda como `simulated` y no sale a Meta |
+
+Los cancelados y simulados se ven en *Ajustes → Seguridad comercial → Mensajes retenidos*.
+
+## Aislamiento entre empresas
+
+Todas las consultas del servidor filtran por `org_id` de la sesión, y todas las tablas tienen RLS. Las pruebas `tests/integration/safety.test.ts` comprueban tres cosas:
+
+- las herramientas de la IA no ven datos de otra empresa;
+- el panel no abre conversaciones ajenas aunque se conozca el id;
+- un usuario autenticado sólo lee filas de su empresa, y nunca márgenes ni credenciales.
+
+Fuera de producción (`APP_ENV` distinto de `production`), la aplicación rechaza las claves reales de Stripe.
 
 ## Auditoría
 

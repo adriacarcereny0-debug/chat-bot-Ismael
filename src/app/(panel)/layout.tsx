@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { db } from "@/lib/db";
+import { env } from "@/lib/env";
 import { requirePage, can } from "@/server/auth";
 import { signOut } from "@/server/actions/session";
 import { Nav, type NavItem } from "@/components/panel/nav";
@@ -38,7 +39,10 @@ export default async function PanelLayout({ children }: { children: React.ReactN
   if (can(ctx, "admin") && !counts.test_mode) items.push({ href: "/setup", label: "Puesta en marcha", icon: "setup" });
   if (ctx.isPlatformAdmin) items.push({ href: "/admin", label: "Plataforma", icon: "admin" });
 
+  const appEnv = env().APP_ENV;
   return (
+    <>
+    {appEnv === "staging" && <div className="bg-warn px-3 py-1 text-center text-[12px] font-medium text-white">STAGING · entorno de pruebas separado de producción: los pagos son de prueba</div>}
     <div className="md:flex">
       <Nav
         items={items}
@@ -68,5 +72,6 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       />
       <main className="min-w-0 flex-1">{children}</main>
     </div>
+    </>
   );
 }

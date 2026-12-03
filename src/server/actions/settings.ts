@@ -103,6 +103,7 @@ async function verifyCredential(provider: string, data: Record<string, string>):
       return "Clave de OpenAI verificada";
     }
     if (provider === "stripe") {
+      if (env().APP_ENV !== "production" && /^(sk|rk)_live_/.test(data.secretKey)) throw new UserError("Este entorno no es producción: usa una clave de pruebas de Stripe (sk_test_…).");
       const acc = await new Stripe(data.secretKey, { maxNetworkRetries: 0, timeout: 15_000 }).balance.retrieve();
       return `Stripe verificado (${acc.livemode ? "modo real" : "modo pruebas"})`;
     }

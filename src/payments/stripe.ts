@@ -1,13 +1,15 @@
 import Stripe from "stripe";
 import { db } from "@/lib/db";
 import { decrypt } from "@/lib/crypto";
-import { env } from "@/lib/env";
+import { env, isLiveStripeKey } from "@/lib/env";
 
 /** Cliente Stripe: clave propia de la empresa (cifrada) o clave de la plataforma. */
 export async function stripeFor(orgId: string): Promise<Stripe | null> {
   const [cred] = await db()`select data_enc from integration_credentials where org_id = ${orgId} and provider = 'stripe'`;
   const key = cred ? (JSON.parse(decrypt(cred.data_enc)) as { secretKey: string }).secretKey : env().STRIPE_SECRET_KEY;
   if (!key) return null;
+  // Staging y local nunca cobran de verdad aunque una empresa haya guardado su clave real
+  if (env().APP_ENV !== "production" && isLiveStripeKey(key)) throw new Error("Clave real de Stripe bloqueada fuera de producción");
   return new Stripe(key, { maxNetworkRetries: 2, timeout: 20_000 });
 }
 

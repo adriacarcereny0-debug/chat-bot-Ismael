@@ -1,5 +1,7 @@
 # Pendiente de validar con credenciales y permisos externos
 
+> Cómo montar el entorno de pruebas real y en qué orden validar cada punto: [STAGING.md](STAGING.md). Estado global de la entrega: [CHECKLIST.md](CHECKLIST.md). `npm run verify` comprueba automáticamente (sólo lecturas) cada integración configurada.
+
 Todo lo siguiente está **implementado** y cubierto por pruebas con servicios simulados (Graph API, Stripe y modelos de IA falsos) o por e2e locales. **No se ha podido comprobar contra los servicios reales** porque requiere cuentas, claves o aprobaciones que no están disponibles en el entorno de desarrollo. Hasta completarlo, trata cada punto como *no validado en producción*.
 
 ## Meta / WhatsApp
@@ -27,6 +29,8 @@ Todo lo siguiente está **implementado** y cubierto por pruebas con servicios si
 | 14 | Embeddings de la base de conocimiento | `OPENAI_API_KEY` | *Base de conocimiento → Reindexar todo* y el probador de búsqueda |
 | 15 | Calidad comercial de las respuestas | Catálogo real y políticas de la tienda | Una o dos semanas en **modo copiloto**: aprobar o corregir borradores. Los aprobados se guardan como ejemplos. Después, pasar a automático. |
 | 16 | Tarifas por token | Precios vigentes de cada proveedor | Revisar `src/server/usage.ts` contra la página de precios y la factura |
+| 16b | Disponibilidad de los modelos de cada nivel (`claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5`) | Clave de Anthropic | `npm run verify` consulta cada modelo con tu clave |
+| 16c | Calidad del enrutado de modelos | Conversaciones reales | Revisar *Uso y límites → Respuestas por nivel* y una muestra de conversaciones de cada nivel; ajustar modelos o desactivar el enrutado si un nivel se queda corto |
 
 ## Pagos (Stripe)
 

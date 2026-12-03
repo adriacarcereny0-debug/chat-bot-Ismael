@@ -60,7 +60,32 @@ Supuestos de una conversación de venta típica:
 | `claude-sonnet-5-5` (2 · 10) | ≈ 0,015 $ | **≈ 0,12 $** | ≈ 360 $ |
 | `claude-haiku-5-5` (0,10 · 0,50) | ≈ 0,0008 $ | **≈ 0,006 $** | ≈ 20 $ |
 
-**Recomendación**: empezar con el modelo por defecto (Opus 5.5) durante el ajuste inicial y, cuando las respuestas estén afinadas, comparar con Sonnet 5.5 en modo copiloto. Para tiendas de mucho volumen y ticket bajo puede bastar Sonnet. Haiku sólo para pruebas o tareas auxiliares. El **límite de gasto mensual** por empresa evita sorpresas.
+### Enrutado de modelos (configuración por defecto)
+
+El modelo más caro ya **no** es el predeterminado. Cada mensaje se clasifica con reglas deterministas, sin gastar tokens (`src/ai/routing.ts`):
+
+| Nivel | Modelo por defecto | Cuándo |
+| --- | --- | --- |
+| Directo (sin IA) | — | Saludo inicial, agradecimientos, horario, dirección y preguntas frecuentes aprobadas (`src/domain/direct-answers.ts`) |
+| Económico | `claude-haiku-5-5` | Saludos con contexto, preguntas frecuentes, estado de pedido, resúmenes y descripción de imágenes |
+| Intermedio | `claude-sonnet-5-5` | Recomendaciones, dudas de producto, transporte: la conversación normal |
+| Avanzado | `claude-opus-5-5` | Negociación, carritos de 3 o más productos, sospecha de manipulación, mensajes largos o con muchas preguntas, y reintento cuando la guarda bloquea una respuesta del intermedio |
+
+Con OpenAI los niveles son `gpt-5-nano`, `gpt-5-mini` y `gpt-5-mini`. Cada nivel se puede cambiar en *Asistente IA → Modelo y rendimiento*, y el enrutado se puede desactivar para usar siempre un único modelo.
+
+El historial también se recorta por nivel: 6, 14 y 20 mensajes, o 10 si hay un resumen.
+
+Estimación con la mezcla típica de 8 respuestas: 2 directas, 1 económica, 4 intermedias y 1 avanzada.
+
+| Coste | Por conversación | 3.000 conversaciones/mes |
+| --- | --- | --- |
+| Todo en `claude-opus-5-5` (antes) | ≈ 0,24 $ | ≈ 720 $ |
+| Todo en `claude-sonnet-5-5` | ≈ 0,12 $ | ≈ 360 $ |
+| **Enrutado** | **≈ 0,09 $** | **≈ 275 $** (un 60 % menos que antes) |
+
+La cifra real aparece en *Ajustes → Uso y límites → Respuestas por nivel*. Calíbrala con conversaciones reales antes de extrapolar.
+
+**Límites**: cada empresa tiene un límite diario (10 $ por defecto) y otro mensual, en *Ajustes → Seguridad comercial*. Al 80 % se avisa. Al 100 % las conversaciones pasan al equipo: ningún cliente se queda sin respuesta en silencio. Como segunda barrera, fija también un límite en la consola de cada proveedor.
 
 Otros costes de IA:
 
