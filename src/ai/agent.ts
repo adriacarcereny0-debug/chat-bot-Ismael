@@ -14,6 +14,7 @@ export interface HistoryMessage {
   body: string | null;
   transcript: string | null;
   created_at: Date | string;
+  ai_meta?: { referral?: { source_type?: string; headline?: string; body?: string; source_url?: string } | null } | null;
 }
 
 export interface AgentInput {
@@ -51,6 +52,12 @@ export function renderMessageForModel(m: HistoryMessage): string {
   else if (m.type === "document") parts.push(`[Documento enviado]${m.body ? ` ${m.body}` : ""}${m.transcript ? ` ${m.transcript}` : ""}`);
   else if (m.type === "location") parts.push(`[Ubicación] ${m.body ?? ""}`);
   else parts.push(m.body ?? "");
+  // Clic a WhatsApp: el cliente llega desde un anuncio o publicación; el contexto ayuda a saber qué producto le interesa
+  const ref = m.ai_meta?.referral;
+  if (ref && (ref.headline || ref.body)) {
+    const what = [ref.headline, ref.body].filter(Boolean).join(" — ").slice(0, 300);
+    parts.unshift(`[Llega desde ${ref.source_type === "post" ? "una publicación" : "un anuncio"}: "${what}"]`);
+  }
   return `${time} ${parts.join(" ").trim()}`;
 }
 

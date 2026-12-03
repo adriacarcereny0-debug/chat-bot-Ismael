@@ -1,0 +1,76 @@
+# Operación
+
+## Copias de seguridad
+
+| Qué | Cómo | Responsable |
+| --- | --- | --- |
+| Base de datos | Copias diarias automáticas de Supabase. En planes con **PITR**, recuperación a cualquier instante de la ventana contratada. | Supabase |
+| Copia lógica adicional (recomendada) | `pg_dump` diario a un almacenamiento externo cifrado (otra cuenta o proveedor), con retención de 30 días. | Plataforma |
+| Storage (fotos, audios, documentos) | No lo cubren las copias de la base de datos. Replica los buckets con la API S3 de Supabase Storage (p. ej. `rclone sync`) a un bucket externo. | Plataforma |
+| Redis | No requiere copia: el estado de verdad está en Postgres y el barrido reconstruye las colas. | — |
+| Secretos | `ENCRYPTION_KEY` y las variables de entorno guardadas en el gestor de secretos del equipo. **Sin `ENCRYPTION_KEY` no se pueden descifrar las credenciales guardadas.** | Plataforma |
+
+Ejemplo de copia lógica (desde un runner con acceso a la conexión directa):
+
+```bash
+pg_dump "$DATABASE_URL" --format=custom --no-owner --no-privileges --schema=public --file="mueblebot-$(date +%F).dump"
+```
+
+## Restauración
+
+### A. Error humano reciente (borrado o actualización masiva)
+
+1. Si hay PITR: *Supabase → Database → Backups → Point in time* y restaura **a un proyecto nuevo** al instante anterior al error.
+2. Extrae sólo las filas afectadas (`pg_dump --table=… --data-only` o consultas) y reinsértalas en producción.
+3. Registra la intervención en el registro de auditoría con una nota.
+
+### B. Pérdida total del proyecto
+
+1. Crea un proyecto Supabase nuevo y ejecuta `npm run db:migrate`.
+2. Restaura la última copia:
+   ```bash
+   pg_restore --dbname="$NEW_DATABASE_URL" --data-only --disable-triggers --no-owner mueblebot-AAAA-MM-DD.dump
+   ```
+3. Restaura los buckets de Storage desde la réplica externa.
+4. Actualiza `DATABASE_URL`, las claves de Supabase y la URL de Auth en Vercel y Railway. Mantén **la misma** `ENCRYPTION_KEY`.
+5. Los usuarios de `auth.users` viven en el esquema `auth`: inclúyelo en la copia (`--schema=auth`) o pide a los usuarios que restablezcan la contraseña.
+6. Comprueba `/api/health` y envía un mensaje de prueba.
+
+### C. Redis perdido o vaciado
+
+No hay pérdida de mensajes. Al arrancar, el worker vuelve a registrar las tareas programadas y el **barrido** (cada minuto) reencola:
+
+- eventos de webhook persistidos y no procesados;
+- conversaciones con mensajes entrantes sin procesar;
+- medios pendientes.
+
+Los envíos que estaban «enviándose» pasan a fallidos con aviso para revisión manual, para no duplicar mensajes al cliente.
+
+Prueba la restauración al menos una vez por trimestre en un proyecto aparte.
+
+## Monitorización
+
+- **Salud**: `GET /api/health` (Postgres y Redis). Configura un monitor externo cada minuto con alerta si devuelve distinto de 200.
+- **Colas**: `/admin` muestra trabajos en espera, activos, retrasados y fallidos por cola, más el estado de cada empresa.
+- **Logs**: JSON estructurado (pino) con `service` = `mueblebot` o `mueblebot-worker`. Envíalos a Better Stack, Datadog, Axiom o similar desde Vercel (Log Drains) y Railway.
+- **Avisos dentro del producto**: traspasos urgentes, fallos de envío, número desconectado, plantillas rechazadas, pagos y límite de gasto de IA. Se ven en *Avisos* y como notificaciones de escritorio.
+- **Costes**: el panel de inicio muestra el gasto de IA, transcripción y WhatsApp por empresa a partir de `usage_events`.
+
+## Incidencias frecuentes
+
+| Síntoma | Causa probable | Qué hacer |
+| --- | --- | --- |
+| Llegan mensajes pero no se responden | Worker caído, sin clave de IA o límite de gasto alcanzado | Logs de Railway; *Ajustes → Integraciones*; *Ajustes → Uso y límites*. Las conversaciones afectadas pasan a humano con el motivo. |
+| No llegan mensajes | Webhook mal configurado, firma no válida (`META_APP_SECRET` distinto) o WABA sin suscribir | Logs con «Firma de webhook de Meta no válida»; *Ajustes → WhatsApp → Comprobar estado*; revisar la suscripción en Meta. |
+| Error 131047 al responder | Ventana de 24 h cerrada | Usa una plantilla. El redactor lo indica. |
+| Error 131026 / mensaje no entregable | El número no tiene WhatsApp o bloqueó a la empresa | Nada que reintentar. Queda marcado como fallido. |
+| Token de WhatsApp inválido (190) | Token caducado o revocado | Reconectar en *Ajustes → WhatsApp*. Usa tokens de usuario del sistema sin caducidad. |
+| Plantilla rechazada o pausada | Calidad o contenido | Revisar en WhatsApp Manager. Las automatizaciones que la usan dejan de enviar. |
+| Mensajes «Estado incierto tras reinicio» | El worker se reinició durante un envío | Revisar la conversación y reenviar a mano si procede. |
+
+## Mantenimiento
+
+- **Migraciones**: añade un archivo nuevo en `supabase/migrations` (nunca modifiques uno aplicado) y ejecuta `npm run db:migrate` antes de desplegar el código que lo use.
+- **Versión de Graph API**: `META_GRAPH_VERSION`. Meta retira versiones unos dos años después de publicarlas: revisa el registro de cambios y actualiza con pruebas.
+- **Tarifas**: los precios por token están en `src/server/usage.ts` y las tarifas de WhatsApp por empresa en `/admin`. Revísalos cuando cambien las tarifas de los proveedores.
+- **Dependencias**: `npm audit` y actualizaciones mensuales con la batería de pruebas completa.
