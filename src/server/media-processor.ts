@@ -24,10 +24,10 @@ export async function processMedia(messageId: string): Promise<void> {
       logger.warn({ err: e }, "No se pudo guardar el medio en Storage");
     }
     let transcript: string | null = null;
-    const [settings] = await sql`select provider, model from ai_settings where org_id = ${m.org_id}`;
+    const [settings] = await sql`select provider, model, model_economy, routing_enabled from ai_settings where org_id = ${m.org_id}`;
     if (m.type === "audio") transcript = await transcribeAudio(m.org_id, data, base, m.conversation_id);
     else if ((m.type === "image" || m.type === "sticker") && /image\/(jpeg|png|webp|gif)/.test(base) && data.length < 5 * 1024 * 1024) {
-      transcript = await describeImage(m.org_id, settings as { provider: "anthropic" | "openai"; model: string }, data, base, m.conversation_id);
+      transcript = await describeImage(m.org_id, settings as { provider: "anthropic" | "openai"; model: string; model_economy: string | null; routing_enabled: boolean }, data, base, m.conversation_id);
     }
     await sql`update messages set transcript = coalesce(${transcript}, transcript) where id = ${messageId}`;
     await setMedia({ status: transcript || m.type === "video" || m.type === "document" ? "done" : "unprocessed", storage_path: storagePath, mime_type: base, sha256, size: data.length });

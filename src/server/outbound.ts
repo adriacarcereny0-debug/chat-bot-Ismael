@@ -7,8 +7,9 @@ import { isWindowOpen } from "@/whatsapp/window";
 import { accountById, clientFor } from "./whatsapp-accounts";
 import { notify } from "./notifications";
 import { RetryLater } from "./errors";
+import { loadGateContext } from "./send-gate";
 
-type MsgRow = { id: string; type: string; body: string | null; media: Record<string, any> | null; sender: string }; // eslint-disable-line @typescript-eslint/no-explicit-any
+type MsgRow = { id: string; type: string; body: string | null; media: Record<string, any> | null; sender: string; created_at: Date }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 async function mediaLink(m: MsgRow): Promise<{ link: string; filename?: string }> {
   const media = m.media ?? {};
@@ -68,9 +69,9 @@ export async function sendPending(conversationId: string): Promise<{ sent: numbe
     const [conv] = await sql`select c.*, cu.wa_id, cu.erased_at from conversations c join customers cu on cu.id = c.customer_id where c.id = ${conversationId}`;
     if (!conv) return { sent: 0, failed: 0 };
     const account = await accountById(conv.whatsapp_account_id);
-    const queued = (await sql`select id, type, body, media, sender from messages where conversation_id = ${conversationId} and direction = 'out' and status = 'queued' order by created_at, id`) as unknown as MsgRow[];
+    const queued = (await sql`select id, type, body, media, sender, created_at from messages where conversation_id = ${conversationId} and direction = 'out' and status = 'queued' order by created_at, id`) as unknown as MsgRow[];
     if (!queued.length) return { sent: 0, failed: 0 };
-    if (!account || account.status === "offboarded" || account.status === "disconnected") {
+    if (!conv.is_sandbox && (!account || account.status === "offboarded" || account.status === "disconnected")) {
       await sql`update messages set status = 'failed', error = 'Número de WhatsApp desconectado' where id = any(${queued.map((q) => q.id)}::uuid[])`;
       return { sent: 0, failed: queued.length };
     }
@@ -78,12 +79,25 @@ export async function sendPending(conversationId: string): Promise<{ sent: numbe
       await sql`update messages set status = 'cancelled', error = 'Cliente eliminado (RGPD)' where id = any(${queued.map((q) => q.id)}::uuid[])`;
       return { sent: 0, failed: queued.length };
     }
-    const client = clientFor(account);
+    const client = account ? clientFor(account) : null;
     let sent = 0;
     let failed = 0;
     for (const m of queued) {
       const claimed = await sql`update messages set status = 'sending', status_updated_at = now() where id = ${m.id} and status = 'queued' returning id`;
       if (!claimed.length) continue;
+      // Puerta final: se reevalúa por mensaje (baja, intervención humana, parada de emergencia, modo prueba)
+      const gate = await loadGateContext(conversationId, sql);
+      const decision = gate ? gate(m.sender, m.created_at) : ({ action: "cancel", reason: "Conversación no disponible" } as const);
+      if (decision.action === "cancel") {
+        await sql`update messages set status = 'cancelled', error = ${decision.reason}, status_updated_at = now() where id = ${m.id}`;
+        logger.info({ messageId: m.id, reason: decision.reason }, "Envío cancelado por la puerta de seguridad");
+        continue;
+      }
+      if (decision.action === "simulate") {
+        await sql`update messages set status = 'simulated', error = ${decision.reason}, status_updated_at = now() where id = ${m.id}`;
+        sent++;
+        continue;
+      }
       if (m.type !== "template" && !isWindowOpen(conv.last_inbound_at)) {
         await sql`update messages set status = 'failed', error = 'Fuera de la ventana de 24 h: requiere plantilla aprobada' where id = ${m.id}`;
         failed++;
@@ -92,6 +106,7 @@ export async function sendPending(conversationId: string): Promise<{ sent: numbe
       }
       try {
         const payload = await buildPayload(m);
+        if (!client) throw new Error("Número de WhatsApp no disponible");
         const wamid = await client.send(conv.wa_id, payload);
         await sql`update messages set status = 'sent', wa_message_id = ${wamid}, status_updated_at = now(), error = null where id = ${m.id}`;
         sent++;
@@ -101,7 +116,7 @@ export async function sendPending(conversationId: string): Promise<{ sent: numbe
           throw new RetryLater(e.code === 131056 ? 10_000 : 3000, e.message);
         }
         if (e instanceof WhatsAppApiError && e.authError) {
-          await sql`update whatsapp_accounts set status = 'error', last_error = ${e.message} where id = ${account.id}`;
+          await sql`update whatsapp_accounts set status = 'error', last_error = ${e.message} where id = ${account!.id}`;
           await notify({ orgId: conv.org_id, kind: "wa_account", priority: "urgent", title: "Token de WhatsApp no válido", body: "Vuelve a conectar el número en Ajustes → WhatsApp.", link: "/settings/whatsapp" });
         }
         // Error de red ambiguo: Meta pudo aceptarlo. No se reenvía automáticamente para evitar duplicados.

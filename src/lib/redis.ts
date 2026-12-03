@@ -48,3 +48,34 @@ export async function withLock<T>(key: string, ttlMs: number, fn: () => Promise<
     );
   }
 }
+
+/**
+ * Caché de lectura en Redis. Si Redis no responde, se calcula sin caché
+ * (nunca bloquea la atención al cliente por un fallo de caché).
+ */
+export async function cached<T>(key: string, ttlSeconds: number, fn: () => Promise<T>): Promise<T> {
+  try {
+    const hit = await redis().get(key);
+    if (hit !== null) return JSON.parse(hit) as T;
+  } catch {
+    return fn();
+  }
+  const value = await fn();
+  if (value !== null && value !== undefined) {
+    await redis().set(key, JSON.stringify(value), "EX", ttlSeconds).catch(() => {});
+  }
+  return value;
+}
+
+/** Versión de datos de una empresa: al cambiar el catálogo o la base de conocimiento se invalida su caché. */
+export async function dataVersion(orgId: string, scope: "catalog" | "kb"): Promise<number> {
+  try {
+    return Number((await redis().get(`ver:${scope}:${orgId}`)) ?? 0);
+  } catch {
+    return Date.now(); // sin Redis: versión única => sin aciertos de caché
+  }
+}
+
+export async function bumpDataVersion(orgId: string, scope: "catalog" | "kb"): Promise<void> {
+  await redis().incr(`ver:${scope}:${orgId}`).catch(() => {});
+}

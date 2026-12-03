@@ -14,13 +14,17 @@ import { enqueueConversation, enqueueOutbound } from "@/queue/queues";
 import { accountById, clientFor } from "./whatsapp-accounts";
 import { notify } from "./notifications";
 import { audit } from "./audit";
-import { monthlyAiSpendCents } from "./usage";
+import { dailyAiSpendCents, monthlyAiSpendCents, recordUsage } from "./usage";
+import { platformAiEnabled } from "./send-gate";
+import { chooseTier, TIER_HISTORY } from "@/ai/routing";
+import { directAnswer } from "@/domain/direct-answers";
 import { queueMessage } from "./messaging";
 import { RetryLater } from "./errors";
 
 export { RetryLater };
 
-const HISTORY_LIMIT = 20;
+/** Con resumen de la conversación hacen falta menos mensajes literales. */
+const HISTORY_WITH_SUMMARY = 10;
 const MEDIA_WAIT_MS = 90_000;
 
 const HANDOFF_MESSAGES: Record<string, string> = {
@@ -53,7 +57,7 @@ async function computeSignals(orgId: string, customerId: string, conversationId:
       (select count(*) from orders where customer_id = ${customerId} and status in ('pending_payment','pending_confirmation'))::int as pending,
       (select count(*) from quotes where customer_id = ${customerId} and status in ('sent','accepted'))::int as quotes,
       (select extract(epoch from now() - max(created_at)) / 3600 from messages where conversation_id = ${conversationId} and direction = 'in') as hours_in,
-      (select direction from messages where conversation_id = ${conversationId} order by created_at desc limit 1) as last_dir`;
+      (select direction from messages where conversation_id = ${conversationId} order by created_at desc, (direction = 'in') desc limit 1) as last_dir`;
   const s = state.signals ?? {};
   return {
     inboundCount: c.inbound,
@@ -69,6 +73,28 @@ async function computeSignals(orgId: string, customerId: string, conversationId:
     lastMessageFromBusiness: c.last_dir === "out",
     explicitlyNotInterested: !!s.notInterested,
   };
+}
+
+/** Comprueba los límites diario y mensual. Avisa una vez al día al pasar del 80 %. */
+async function checkBudgets(orgId: string, org: { timezone: string; ai_daily_budget_cents: number; ai_monthly_budget_cents: number }): Promise<{ exceeded: "diario" | "mensual" | null }> {
+  const [day, month] = await Promise.all([dailyAiSpendCents(orgId, org.timezone), monthlyAiSpendCents(orgId)]);
+  const exceeded = month >= org.ai_monthly_budget_cents ? "mensual" : day >= org.ai_daily_budget_cents ? "diario" : null;
+  const near = !exceeded && (month >= org.ai_monthly_budget_cents * 0.8 || day >= org.ai_daily_budget_cents * 0.8);
+  if (exceeded || near) {
+    const kind = exceeded ? "budget_exceeded" : "budget_warning";
+    const [already] = await db()`select 1 from notifications where org_id = ${orgId} and kind = ${kind} and created_at > now() - interval '20 hours' limit 1`;
+    if (!already) {
+      await notify({
+        orgId,
+        kind,
+        priority: exceeded ? "urgent" : "high",
+        title: exceeded ? `Límite ${exceeded} de gasto de IA alcanzado` : "El gasto de IA supera el 80 % del límite",
+        body: `Hoy: ${(day / 100).toFixed(2)} $ de ${(org.ai_daily_budget_cents / 100).toFixed(2)} $ · Mes: ${(month / 100).toFixed(2)} $ de ${(org.ai_monthly_budget_cents / 100).toFixed(2)} $.${exceeded ? " Las conversaciones nuevas pasan a atención humana." : ""}`,
+        link: "/settings/limits",
+      });
+    }
+  }
+  return { exceeded };
 }
 
 export async function refreshCustomerStage(orgId: string, customerId: string, conversationId: string, state: SalesState) {
@@ -138,6 +164,21 @@ async function processLocked(conversationId: string): Promise<{ status: string }
     return { status: "manual" };
   }
 
+  // Baja: sólo se atiende si el cliente vuelve a escribir DESPUÉS de darse de baja
+  if (customer.opted_out_at && !pending.some((p) => new Date(p.created_at) > new Date(customer.opted_out_at))) {
+    await markProcessed();
+    return { status: "opted_out" };
+  }
+
+  // Parada de emergencia (empresa o plataforma): ningún mensaje automático; atiende una persona
+  if (!org.ai_enabled || !(await platformAiEnabled(sql))) {
+    await sql.begin(async (tx: Tx) => {
+      await applyHandoff(tx, orgId, conversationId, "ai_disabled", "La IA está detenida por la parada de emergencia. Responde manualmente.", "high");
+      await markProcessed(tx);
+    });
+    return { status: "ai_disabled" };
+  }
+
   const text = pending.map((p) => [p.body, p.transcript].filter(Boolean).join(" ")).join("\n");
   const rules = settings.handoff_rules as Record<string, boolean | number | null>;
   const language: string = customer.language ?? conv.language ?? "es";
@@ -158,10 +199,11 @@ async function processLocked(conversationId: string): Promise<{ status: string }
     return { status: `handoff:${det.reason}` };
   }
 
-  // 2) Límite de consumo de IA
-  if ((await monthlyAiSpendCents(orgId)) >= org.ai_monthly_budget_cents) {
+  // 2) Límites de gasto de IA (diario y mensual) con aviso previo al 80 %
+  const budget = await checkBudgets(orgId, org as unknown as { timezone: string; ai_daily_budget_cents: number; ai_monthly_budget_cents: number });
+  if (budget.exceeded) {
     await sql.begin(async (tx: Tx) => {
-      await applyHandoff(tx, orgId, conversationId, "ai_error", "Se ha alcanzado el límite mensual de consumo de IA. Atiende manualmente o amplía el límite en Ajustes.", "high");
+      await applyHandoff(tx, orgId, conversationId, "budget_exceeded", `Se ha alcanzado el límite ${budget.exceeded} de gasto de IA. Atiende manualmente o amplía el límite en Ajustes → Uso y límites.`, "high");
       await markProcessed(tx);
     });
     return { status: "budget_exceeded" };
@@ -169,19 +211,68 @@ async function processLocked(conversationId: string): Promise<{ status: string }
 
   const hours = withinBusinessHours(settings.business_hours, org.timezone);
   const mode: "auto" | "copilot" = conv.mode === "copilot" || (settings.ai_outside_hours_only && hours) ? "copilot" : "auto";
+  // El simulador del panel nunca usa WhatsApp
+  const isSandbox = !!conv.is_sandbox;
 
-  if (mode === "auto" && account?.status === "connected") {
+  if (mode === "auto" && !isSandbox && account?.status === "connected") {
     // Doble check azul + "escribiendo…" mientras la IA prepara la respuesta
     void clientFor(account).markReadWithTyping(pending[pending.length - 1].wa_message_id).catch(() => {});
   }
+  const [{ n: outCount }] = await sql`select count(*)::int as n from messages where conversation_id = ${conversationId} and direction = 'out' and sender in ('ai','agent','phone_app') and status not in ('failed','cancelled')`;
+  const lastId0 = pending[pending.length - 1].id;
+
+  // 3) Respuestas directas desde la base de datos (sin IA, coste cero)
+  const onlyText = pending.every((p) => p.type === "text");
+  if (mode === "auto" && settings.direct_answers !== false && onlyText) {
+    const [lastOut] = await sql`select body from messages where conversation_id = ${conversationId} and direction = 'out' and status not in ('failed','cancelled') order by created_at desc limit 1`;
+    const direct = await directAnswer({
+      orgId,
+      text,
+      language: customer.language ?? conv.language ?? null,
+      firstContact: outCount === 0,
+      lastOutboundText: lastOut?.body ?? null,
+      orgName: org.name,
+      assistantName: settings.assistant_name,
+      greetingMessage: settings.greeting_message ?? null,
+      storeHours: org.store_hours_text,
+      storeAddress: org.store_address,
+    });
+    if (direct) {
+      await sql.begin(async (tx: Tx) => {
+        await queueMessage({ orgId, conversationId, sender: "ai", body: direct.body, idempotencyKey: `reply:${lastId0}:0`, aiMeta: { direct: direct.kind, tier: "direct" } }, tx);
+        await markProcessed(tx);
+      });
+      await recordUsage({ orgId, kind: "llm", provider: "direct", model: null, costMicros: 0, conversationId, tier: "direct", meta: { kind: direct.kind } });
+      await enqueueOutbound(conversationId);
+      return { status: `direct:${direct.kind}` };
+    }
+  }
+
+  // 4) Nivel de modelo según la complejidad del turno
+  const salesState0 = (conv.sales_state ?? {}) as SalesState;
+  const [deal] = await sql`select
+      (select count(*) from quotes where conversation_id = ${conversationId} and status in ('draft','sent','pending_approval'))::int +
+      (select count(*) from orders where conversation_id = ${conversationId} and status in ('pending_payment','pending_confirmation'))::int as n`;
+  const route = chooseTier({
+    text,
+    hasImage: pending.some((p) => p.type === "image" || p.type === "sticker"),
+    hasAudio: pending.some((p) => p.type === "audio"),
+    stage: customer.stage,
+    cartItems: salesState0.offer?.items?.length ?? 0,
+    negotiationInProgress: (salesState0.concessions ?? 0) > 0 || !!salesState0.offer,
+    injectionSuspected: detectInjection(text),
+    firstContact: outCount === 0,
+    openDeal: deal.n > 0,
+  });
+  const historyLimit = conv.summary ? Math.min(TIER_HISTORY[route.tier], HISTORY_WITH_SUMMARY) : TIER_HISTORY[route.tier];
+
   await sql`update conversations set ai_status = 'thinking' where id = ${conversationId}`;
 
   const history = (await sql`
-    select direction, sender, type, body, transcript, created_at from (
+    select direction, sender, type, body, transcript, created_at, ai_meta from (
       select * from messages where conversation_id = ${conversationId} and (direction = 'out' or processed_at is not null)
-        and status <> 'failed' and type <> 'reaction' and created_at <= ${pending[0].created_at}
-      order by created_at desc limit ${HISTORY_LIMIT}) h order by created_at`) as unknown as HistoryMessage[];
-  const [{ n: outCount }] = await sql`select count(*)::int as n from messages where conversation_id = ${conversationId} and direction = 'out' and sender in ('ai','agent','phone_app')`;
+        and status not in ('failed','cancelled') and type <> 'reaction' and created_at <= ${pending[0].created_at}
+      order by created_at desc limit ${historyLimit}) h order by created_at`) as unknown as HistoryMessage[];
   const nowLocal = new Intl.DateTimeFormat("es-ES", { timeZone: org.timezone, dateStyle: "full", timeStyle: "short" }).format(new Date());
 
   let outcome;
@@ -195,7 +286,8 @@ async function processLocked(conversationId: string): Promise<{ status: string }
       org: org as unknown as OrgRow,
       history,
       pending,
-      salesState: (conv.sales_state ?? {}) as SalesState,
+      salesState: salesState0,
+      tier: route.tier,
       context: {
         nowLocal,
         withinBusinessHours: hours,
@@ -256,7 +348,7 @@ async function processLocked(conversationId: string): Promise<{ status: string }
                language = coalesce(${(p.language as string) ?? null}, language) where id = ${conversationId}`;
 
     if (!humanTookOver && outcome.reply) {
-      const meta = { tools: outcome.toolLog, model: outcome.usage.model, tokens_in: outcome.usage.inputTokens, tokens_out: outcome.usage.outputTokens, cached: outcome.usage.cachedTokens, guard: outcome.guard };
+      const meta = { tools: outcome.toolLog, model: outcome.usage.model, tier: outcome.tier, route: route.reason, escalated: outcome.escalated, tokens_in: outcome.usage.inputTokens, tokens_out: outcome.usage.outputTokens, cached: outcome.usage.cachedTokens, guard: outcome.guard };
       if (mode === "auto") {
         const parts = splitForWhatsApp(outcome.reply, Math.max(settings.max_reply_chars, 300));
         for (const [i, part] of parts.entries()) {

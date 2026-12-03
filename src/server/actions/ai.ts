@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { bumpDataVersion } from "@/lib/redis";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { audit } from "@/server/audit";
@@ -184,6 +185,7 @@ export async function kbOp(_: ActionState, fd: FormData): Promise<ActionState> {
       if (doc.storage_path) await removeObjects("kb-files", [doc.storage_path]);
       await sql`delete from kb_documents where id = ${doc.id}`;
     } else throw new UserError("Operación no válida.");
+    await bumpDataVersion(ctx.orgId, "kb");
     revalidatePath("/ai/knowledge");
     return op === "delete" ? "Eliminado" : op === "archive" ? "Archivado: la IA ya no lo usa" : "Reactivado";
   });

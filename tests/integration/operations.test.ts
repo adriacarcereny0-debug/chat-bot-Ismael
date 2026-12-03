@@ -257,7 +257,7 @@ describe("automatizaciones de seguimiento", () => {
     useFakeLLM(() => ({ text: "¿Te ayudo con algo más?" }));
     await receive(CUSTOMER, "hola");
     const { conversationId } = await respond(CUSTOMER);
-    await db()`update messages set created_at = now() - interval '25 hours' where conversation_id = ${conversationId}`;
+    await db()`update messages set created_at = created_at - interval '25 hours' where conversation_id = ${conversationId}`;
     await db()`update conversations set last_inbound_at = now() - interval '20 hours' where id = ${conversationId}`;
     if (opts.optOut) await db()`update customers set opted_out_at = now()`;
     if (opts.manual) await db()`update conversations set mode = 'manual'`;
@@ -276,6 +276,13 @@ describe("automatizaciones de seguimiento", () => {
     await sendPending(conversationId);
     const follow = graph.sent.filter((m) => m.text?.startsWith("Hola Cliente"));
     expect(follow).toHaveLength(1);
+  });
+
+  it("con marcas de tiempo empatadas el último mensaje se resuelve de forma determinista (causa del fallo intermitente)", async () => {
+    const { conversationId } = await setup();
+    // Empate exacto entre entrada y salida: antes Postgres podía devolver cualquiera de los dos
+    await db()`update messages set created_at = date_trunc('second', now()) - interval '25 hours' where conversation_id = ${conversationId}`;
+    for (let i = 0; i < 20; i++) expect(await scheduleAutomations()).toBe(0);
   });
 
   it("respeta bajas, intervención humana y consentimiento", async () => {

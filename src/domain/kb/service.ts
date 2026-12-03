@@ -2,6 +2,8 @@ import { db, type DbLike } from "@/lib/db";
 import { normalize } from "@/lib/text";
 import { embed } from "@/ai/media";
 import { logger } from "@/lib/logger";
+import { bumpDataVersion, cached, dataVersion } from "@/lib/redis";
+import { sha256 } from "@/lib/crypto";
 
 /** Trocea texto en fragmentos de ~900 caracteres respetando párrafos. */
 export function chunkText(text: string, size = 900, overlap = 120): string[] {
@@ -43,6 +45,7 @@ export async function indexDocument(orgId: string, documentId: string, sql: DbLi
       values (${orgId}, ${documentId}, ${i}, ${c}, ${v ? `[${v.join(",")}]` : null}::vector)`;
   }
   await sql`update kb_documents set status = 'active' where id = ${documentId}`;
+  await bumpDataVersion(orgId, "kb");
   return chunks.length;
 }
 
@@ -56,6 +59,12 @@ export interface KbHit {
 
 /** Recuperación híbrida: texto completo + similitud vectorial (si hay embeddings), fusión RRF. */
 export async function searchKnowledge(orgId: string, query: string, limit = 4, sql: DbLike = db()): Promise<KbHit[]> {
+  // Las mismas preguntas se repiten mucho: caché 10 min, invalidada al cambiar la base de conocimiento
+  const ver = await dataVersion(orgId, "kb");
+  return cached(`kb:${orgId}:${ver}:${limit}:${sha256(normalize(query))}`, 600, () => searchKnowledgeUncached(orgId, query, limit, sql));
+}
+
+async function searchKnowledgeUncached(orgId: string, query: string, limit: number, sql: DbLike): Promise<KbHit[]> {
   const q = normalize(query);
   const lexical = await sql`
     select c.id, c.document_id, c.content, d.title, d.kind,

@@ -18,6 +18,11 @@ export interface AiSettingsRow {
   provider: "anthropic" | "openai";
   model: string;
   effort: "low" | "medium" | "high";
+  routing_enabled?: boolean;
+  model_economy?: string | null;
+  model_advanced?: string | null;
+  direct_answers?: boolean;
+  greeting_message?: string | null;
   aggregation_window_seconds: number;
   max_reply_chars: number;
   allow_payment_links: boolean;

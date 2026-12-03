@@ -13,7 +13,9 @@ export type HandoffReason =
   | "missing_info"
   | "discount_exceeded"
   | "approval_required"
-  | "ai_error";
+  | "ai_error"
+  | "ai_disabled"
+  | "budget_exceeded";
 
 export const HANDOFF_LABELS: Record<HandoffReason, string> = {
   human_request: "El cliente pide hablar con una persona",
@@ -25,9 +27,11 @@ export const HANDOFF_LABELS: Record<HandoffReason, string> = {
   discount_exceeded: "Descuento superior al autorizado",
   approval_required: "Requiere aprobación humana",
   ai_error: "Error del motor de IA",
+  ai_disabled: "IA detenida (parada de emergencia)",
+  budget_exceeded: "Límite de gasto de IA alcanzado",
 };
 
-const PATTERNS: Record<Exclude<HandoffReason, "missing_info" | "discount_exceeded" | "approval_required" | "ai_error" | "angry_customer">, RegExp[]> = {
+const PATTERNS: Record<Exclude<HandoffReason, "missing_info" | "discount_exceeded" | "approval_required" | "ai_error" | "angry_customer" | "ai_disabled" | "budget_exceeded">, RegExp[]> = {
   human_request: [
     /\b(hablar|habla|hablo|pasame|pasar|pasa|ponme|quiero|necesito|puedo hablar)\b.{0,25}\b(persona|humano|humana|agente|comercial|vendedor|vendedora|encargad[oa]|dependient[ea]|alguien real|responsable|operador[a]?)\b/,
     /\b(eres|es) (un )?(robot|bot|maquina|ia)\b.{0,30}\b(persona|humano)\b/,

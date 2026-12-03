@@ -11,7 +11,7 @@ export async function resetDb() {
 
 export const PHONE_NUMBER_ID = "1111111111";
 
-export async function seedOrg(opts: { name?: string; phoneNumberId?: string; negotiation?: boolean } = {}) {
+export async function seedOrg(opts: { name?: string; phoneNumberId?: string; negotiation?: boolean; directAnswers?: boolean } = {}) {
   const sql = db();
   const userId = crypto.randomUUID();
   await sql`insert into auth.users(id, email) values (${userId}, ${`owner-${userId.slice(0, 6)}@test.dev`})`;
@@ -19,7 +19,8 @@ export async function seedOrg(opts: { name?: string; phoneNumberId?: string; neg
   await sql`update organizations set store_address = 'Calle Mayor 1, Madrid' where id = ${orgId}`;
   const [acc] = await sql`insert into whatsapp_accounts(org_id, waba_id, phone_number_id, display_phone, access_token_enc, status)
     values (${orgId}, 'WABA1', ${opts.phoneNumberId ?? PHONE_NUMBER_ID}, '+34 600 000 000', ${encrypt("EAAtoken")}, 'connected') returning id`;
-  await sql`update ai_settings set aggregation_window_seconds = 2 where org_id = ${orgId}`;
+  await sql`update ai_settings set aggregation_window_seconds = 2, direct_answers = ${opts.directAnswers ?? false} where org_id = ${orgId}`;
+  await sql`update organizations set test_mode = false where id = ${orgId}`;
   await sql`update negotiation_settings set enabled = ${opts.negotiation ?? true}, global_max_discount_pct = 10, max_concessions = 2,
     quantity_tiers = '[{"min_qty":3,"discount_pct":5}]', bundle_rules = '[{"name":"Descanso","category_slugs":["canapes","colchones"],"discount_pct":4}]' where org_id = ${orgId}`;
   const cat = async (slug: string) => (await sql`select id from categories where org_id = ${orgId} and slug = ${slug}`)[0].id as string;

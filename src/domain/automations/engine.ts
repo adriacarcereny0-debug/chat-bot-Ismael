@@ -101,7 +101,7 @@ async function candidates(a: AutomationRow, sql: DbLike): Promise<Candidate[]> {
       return (await sql`
         select c.customer_id, c.id as conversation_id, c.id::text || ':' || to_char(lm.created_at, 'YYYYMMDDHH24MISS') as ref
         from conversations c
-        join lateral (select direction, sender, created_at from messages m where m.conversation_id = c.id and m.type <> 'reaction' order by created_at desc limit 1) lm on true
+        join lateral (select direction, sender, created_at from messages m where m.conversation_id = c.id and m.type <> 'reaction' order by created_at desc, (direction = 'in') desc, id desc limit 1) lm on true
         where c.org_id = ${a.org_id} and lm.direction = 'out' and lm.sender in ('ai','agent','phone_app')
           and lm.created_at < now() - make_interval(hours => ${h}) and lm.created_at > now() - make_interval(hours => ${h + 72})`) as unknown as Candidate[];
     case "quote_pending":
