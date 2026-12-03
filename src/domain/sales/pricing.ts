@@ -28,6 +28,8 @@ export interface StoredOffer {
   unitPrices: Record<string, number>;
   totalCents: number;
   expiresAt: string;
+  /** Usuario que autorizó un precio excepcional (puede estar por debajo del mínimo). Sólo lo fija el panel. */
+  approvedBy?: string;
 }
 
 export function itemKey(productId: string, variantId?: string | null) {
@@ -127,8 +129,9 @@ export function finalUnitPrices(lines: PricedLine[], settings: NegotiationSettin
   if (offerMatches(offer, lines)) {
     for (const l of lines) {
       const o = offer!.unitPrices[l.key];
-      // Defensa en profundidad: nunca por debajo del mínimo autorizado
-      if (o !== undefined) units[l.key] = Math.min(units[l.key], Math.max(o, l.minUnitCents ?? 0));
+      // Defensa en profundidad: nunca por debajo del mínimo salvo autorización expresa de una persona
+      const floor = offer!.approvedBy ? 0 : (l.minUnitCents ?? 0);
+      if (o !== undefined) units[l.key] = Math.min(units[l.key], Math.max(o, floor));
     }
   }
   return { units, auto };

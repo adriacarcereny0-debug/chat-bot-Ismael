@@ -23,8 +23,9 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     if (url) return Response.redirect(url, 302);
   }
   if (media.product_media_id) {
-    const [pm] = await sql`select url from product_media where id = ${media.product_media_id} and org_id = ${ctx.orgId}`;
-    if (pm?.url) return Response.redirect(pm.url, 302);
+    const [pm] = await sql`select url, storage_path from product_media where id = ${media.product_media_id} and org_id = ${ctx.orgId}`;
+    const url = pm?.storage_path ? await signedUrl("product-media", pm.storage_path, 600) : pm?.url;
+    if (url) return Response.redirect(url, 302);
   }
   if (media.link) return Response.redirect(media.link, 302);
   if (media.wa_media_id) {

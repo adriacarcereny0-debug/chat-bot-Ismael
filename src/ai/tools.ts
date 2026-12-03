@@ -6,7 +6,7 @@ import { mergeFilters, parseProductQuery } from "@/domain/catalog/query";
 import { findAlternatives, findComplements, getPublicProduct, searchProducts, type PublicProduct } from "@/domain/catalog/search";
 import { negotiate } from "@/domain/negotiation/engine";
 import { buildQuote, createOrderFromQuote, persistQuote, ORDER_STATUS_LABEL, type DeliveryInput } from "@/domain/sales/orders";
-import { loadNegotiationSettings, priceLines, toNegotiationItems, type StoredOffer } from "@/domain/sales/pricing";
+import { loadNegotiationSettings, offerMatches, priceLines, toNegotiationItems, type StoredOffer } from "@/domain/sales/pricing";
 import { availableSlots } from "@/domain/logistics/service";
 import { searchKnowledge } from "@/domain/kb/service";
 import { createPaymentLink } from "@/payments/stripe";
@@ -426,6 +426,12 @@ async function run(name: ToolName, input: any, ctx: ToolContext): Promise<unknow
       const { lines, errors } = await priceLines(ctx.orgId, toItems(i.items));
       if (errors.length) return { error: errors.join("; ") };
       const settings = await loadNegotiationSettings(ctx.orgId);
+      // Un precio autorizado por una persona no se renegocia: es el definitivo
+      const approved = ctx.state.offer?.approvedBy && offerMatches(ctx.state.offer, lines) ? ctx.state.offer : null;
+      if (approved) {
+        ctx.verifiedAmounts.add(approved.totalCents);
+        return { decision: "final_offer", total_ofertado: formatMoney(approved.totalCents, cur), instruccion: "Precio especial autorizado por el responsable. Es el precio final; no hay más descuento.", validez: approved.expiresAt };
+      }
       const prevOffer = ctx.state.offer && lines.every((l) => ctx.state.offer!.items.some((o) => o.key === l.key && o.quantity === l.quantity)) ? ctx.state.offer : null;
       const result = negotiate({
         items: toNegotiationItems(lines),
