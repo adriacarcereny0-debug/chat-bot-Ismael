@@ -75,7 +75,9 @@ export async function buildQuote(orgId: string, items: CartItemInput[], delivery
   if (!shipping.ok) return { ok: false, errors: [shipping.message], needs: shipping.reason };
   const reasons = [...auto.automaticReasons];
   if (settings.freeShippingAboveCents && net >= settings.freeShippingAboveCents && shipping.shippingCents > 0) {
+    shipping.totalCents -= shipping.shippingCents;
     shipping.shippingCents = 0;
+    shipping.freeShippingApplied = true;
     reasons.push("Portes gratis por importe de compra");
   }
   const shippingCents = shipping.shippingCents + shipping.upstairsCents;
