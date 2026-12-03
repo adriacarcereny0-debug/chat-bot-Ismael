@@ -4,6 +4,21 @@ import { summarize, type HistoryMessage } from "@/ai/agent";
 import type { AiSettingsRow } from "@/ai/prompt";
 import { clientFor, type AccountRow } from "./whatsapp-accounts";
 
+/** Sincroniza las plantillas de un número. Las borradas en Meta se eliminan localmente. */
+export async function syncAccountTemplates(acc: AccountRow): Promise<number> {
+  const sql = db();
+  const started = new Date();
+  const list = await clientFor(acc).listTemplates();
+  for (const t of list) {
+    await sql`insert into message_templates(org_id, whatsapp_account_id, name, language, category, status, components, wa_template_id, synced_at)
+      values (${acc.org_id}, ${acc.id}, ${t.name}, ${t.language}, ${t.category}, ${t.status}, ${sql.json(t.components as never)}, ${t.id}, now())
+      on conflict (org_id, name, language) do update set status = excluded.status, category = excluded.category, components = excluded.components,
+        wa_template_id = excluded.wa_template_id, whatsapp_account_id = excluded.whatsapp_account_id, synced_at = now()`;
+  }
+  await sql`delete from message_templates where whatsapp_account_id = ${acc.id} and synced_at < ${started}`;
+  return list.length;
+}
+
 /** Sincroniza plantillas aprobadas desde Meta para cada número conectado. */
 export async function syncTemplates(): Promise<{ accounts: number; templates: number }> {
   const sql = db();
@@ -11,14 +26,7 @@ export async function syncTemplates(): Promise<{ accounts: number; templates: nu
   let templates = 0;
   for (const acc of accounts) {
     try {
-      const list = await clientFor(acc).listTemplates();
-      for (const t of list) {
-        await sql`insert into message_templates(org_id, whatsapp_account_id, name, language, category, status, components, wa_template_id, synced_at)
-          values (${acc.org_id}, ${acc.id}, ${t.name}, ${t.language}, ${t.category}, ${t.status}, ${sql.json(t.components as never)}, ${t.id}, now())
-          on conflict (org_id, name, language) do update set status = excluded.status, category = excluded.category, components = excluded.components,
-            wa_template_id = excluded.wa_template_id, synced_at = now()`;
-        templates++;
-      }
+      templates += await syncAccountTemplates(acc);
     } catch (e) {
       logger.warn({ err: e, account: acc.id }, "No se pudieron sincronizar plantillas");
     }

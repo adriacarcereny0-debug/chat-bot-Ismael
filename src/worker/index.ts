@@ -20,6 +20,7 @@ import { RetryLater } from "@/server/errors";
 import { notify } from "@/server/notifications";
 import { executeDueRuns, scheduleAutomations } from "@/domain/automations/engine";
 import { syncTemplates, summarizeLongConversations } from "@/server/maintenance";
+import { runRetention } from "@/server/retention";
 
 /** Reprograma el job sin consumir intentos cuando hay que esperar. */
 async function delayable<T>(job: Job, token: string | undefined, fn: () => Promise<T>): Promise<T> {
@@ -92,10 +93,8 @@ export function startWorkers() {
           case "automations":
             await scheduleAutomations();
             return executeDueRuns();
-          case "retention": {
-            const [r] = await db()`select public.apply_retention() as n`;
-            return { expired: r.n };
-          }
+          case "retention":
+            return runRetention();
           case "templates":
             return syncTemplates();
           case "summaries":

@@ -158,9 +158,9 @@ export function Table({ children, className }: { children: ReactNode; className?
 export function Th({ children, className }: { children?: ReactNode; className?: string }) {
   return <th className={clsx("border-b border-line bg-subtle/60 px-3 py-2 text-[11.5px] font-medium tracking-wide text-ink-3 uppercase", className)}>{children}</th>;
 }
-export function Td({ children, className, colSpan }: { children?: ReactNode; className?: string; colSpan?: number }) {
+export function Td({ children, className, colSpan, title }: { children?: ReactNode; className?: string; colSpan?: number; title?: string }) {
   return (
-    <td colSpan={colSpan} className={clsx("border-b border-line px-3 py-2.5 align-middle last:border-0 [tr:last-child>&]:border-0", className)}>
+    <td colSpan={colSpan} title={title} className={clsx("border-b border-line px-3 py-2.5 align-middle last:border-0 [tr:last-child>&]:border-0", className)}>
       {children}
     </td>
   );

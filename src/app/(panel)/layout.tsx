@@ -47,9 +47,9 @@ export default async function PanelLayout({ children }: { children: React.ReactN
             <DesktopAlerts />
             {ctx.user.dev && <p className="px-2 text-[11.5px] text-warn">Acceso de desarrollo</p>}
             <div className="flex items-center gap-2 px-2 py-1">
-              <span className="min-w-0 flex-1 truncate text-[12px] text-ink-2" title={ctx.user.email}>
+              <Link href="/settings/security" className="min-w-0 flex-1 truncate text-[12px] text-ink-2 hover:text-ink" title={`${ctx.user.email} · Seguridad de la cuenta`}>
                 {ctx.user.email}
-              </span>
+              </Link>
               <form action={signOut}>
                 <button type="submit" className="rounded p-1 text-ink-3 hover:bg-subtle hover:text-ink" aria-label="Cerrar sesión" title="Cerrar sesión">
                   <LogOut className="size-3.5" />
