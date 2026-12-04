@@ -73,7 +73,7 @@ Estados:
 
 | Integración | Estado |
 | --- | --- |
-| WhatsApp Cloud API (recibir/enviar/medios/plantillas) | ☐ pendiente de credenciales |
+| WhatsApp Cloud API (recibir/enviar/medios/plantillas) | ◐ staging: número de prueba conectado por conexión manual (token verificado con Meta, 5 plantillas sincronizadas); webhook verificado y **avisos reales de Meta recibidos, con firma comprobada y procesados** en Vercel sin Redis. ☐ Entrega al móvil sin comprobar: el envío de prueba desde el panel de Meta devolvió el error 131000 de Meta (genérico) en el número de prueba; se probará con el número real de la tienda |
 | Coexistencia | ☐ pendiente (requiere número de la app Business y verificación de empresa) |
 | Embedded Signup | ☐ pendiente (requiere configuración de Meta y, para terceros, Tech Provider) |
 | Inicio de sesión propio y 2FA | ☑ probado en local con navegador real (alta, error de contraseña, bloqueo, 2FA con app, entrada con código); ☐ pendiente en staging |
