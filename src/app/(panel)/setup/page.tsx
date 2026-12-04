@@ -4,6 +4,7 @@ import { requirePage } from "@/server/auth";
 import { Badge, Input, Notice, Page, PageHeader, Section, buttonClass, cx } from "@/components/ui";
 import { ActionForm, ConfirmSubmit, SubmitButton } from "@/components/ui/client";
 import { setupSteps } from "@/server/queries/setup";
+import { HANDOFF_LABELS, type HandoffReason } from "@/domain/handoff/detector";
 import { sandboxTranscript } from "@/server/simulator";
 import { activateAutoReplies, simulatorReset, simulatorSend } from "@/server/actions/setup";
 import { shortTime } from "@/lib/format";
@@ -53,7 +54,7 @@ export default async function SetupPage() {
                   </div>
                 );
               })}
-              {sim.conversation?.mode === "manual" && <p className="justify-self-center text-[12px] text-warn">La conversación pasó al equipo{sim.conversation.handoff_reason ? ` (${sim.conversation.handoff_reason})` : ""}. Con un cliente real recibirías un aviso.</p>}
+              {sim.conversation?.mode === "manual" && <p className="justify-self-center text-[12px] text-warn">La conversación pasó al equipo{sim.conversation.handoff_reason ? `: ${!aiKey && sim.conversation.handoff_reason === "ai_error" ? "no hay clave de IA para responder esa pregunta" : (HANDOFF_LABELS[sim.conversation.handoff_reason as HandoffReason] ?? sim.conversation.handoff_reason).toLowerCase()}` : ""}. Con un cliente real recibirías un aviso.</p>}
             </div>
             <ActionForm action={simulatorSend} resetOnSuccess className="grid gap-2">
               <div className="flex gap-2">
