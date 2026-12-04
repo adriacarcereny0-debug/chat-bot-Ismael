@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = [/^\/login/, /^\/signup/, /^\/invite\//, /^\/pago\//, /^\/api\/(webhooks|health|v1)\//, /^\/legal/];
+const PUBLIC = [/^\/login/, /^\/signup/, /^\/invite\//, /^\/pago\//, /^\/api\/(webhooks\/|health$|v1\/)/, /^\/legal/];
 
 /**
  * Filtro rápido: sin cookie de sesión no se entra al panel.
