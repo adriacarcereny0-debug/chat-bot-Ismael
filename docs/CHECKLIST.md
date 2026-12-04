@@ -77,12 +77,12 @@ Estados:
 | Coexistencia | ☐ pendiente (requiere número de la app Business y verificación de empresa) |
 | Embedded Signup | ☐ pendiente (requiere configuración de Meta y, para terceros, Tech Provider) |
 | Inicio de sesión propio y 2FA | ☑ probado en local con navegador real (alta, error de contraseña, bloqueo, 2FA con app, entrada con código); ☐ pendiente en staging |
-| Neon (base de datos) | ☑ creada (Fráncfort), 6 migraciones aplicadas, 52 tablas con RLS; la web en Vercel conecta (`/api/health` → database ok) y el login responde contra ella |
+| Neon (base de datos) | ☑ creada (Fráncfort), 7 migraciones aplicadas, 52 tablas con RLS; la web en Vercel conecta (`/api/health` → database ok) y el login responde contra ella |
 | Vercel Blob (archivos) | ◐ almacén creado y conectado (`BLOB_READ_WRITE_TOKEN`); falta subir una foto real desde el panel |
 | Anthropic | ☐ pendiente de clave |
 | OpenAI (audio y embeddings) | ☐ pendiente de clave |
 | Stripe | — descartado por decisión (sin pagos; `SALES_FEATURES=false`) |
-| Vercel | ◐ proyecto `mueblebot-staging` creado y compilando en Vercel (https://mueblebot-staging-adriaprojects.vercel.app); faltan Redis, Meta y Stripe |
+| Vercel | ☑ `mueblebot-staging` desplegado en fra1 sin Redis: `/api/health` → `{"ok":true,"checks":{"database":"ok","queue":"vercel"}}`; `/api/cron` con su secreto ejecuta en Neon barrido, limpieza, resúmenes, plantillas y retención; sin secreto → 401; webhook de Stripe → 404 (ventas desactivadas). Falta Meta |
 | Railway (worker + Redis) | — descartado por decisión: todo se procesa en Vercel (`after()` + barrido + cron diario) |
 | PostgreSQL 16 + Redis 7 locales | ☑ probados (pruebas de integración y e2e) |
 
