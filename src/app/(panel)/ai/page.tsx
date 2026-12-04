@@ -7,6 +7,7 @@ import { saveAiSettings } from "@/server/actions/ai";
 import { LLM_PRICING } from "@/server/usage";
 import { providerKey } from "@/ai/providers";
 import { DEFAULT_MODELS } from "@/ai/routing";
+import { salesEnabled } from "@/lib/env";
 
 export const metadata = { title: "Asistente IA" };
 
@@ -70,24 +71,34 @@ export default async function AiPage() {
                 <Field label="Modo por defecto de nuevas conversaciones">
                   <Select name="default_mode" defaultValue={s.default_mode}><option value="auto">Automático: responde sola</option><option value="copilot">Copiloto: propone y una persona aprueba</option><option value="manual">Manual: sólo personas</option></Select>
                 </Field>
-                <Field label="Nivel de autonomía">
-                  <Select name="autonomy" defaultValue={s.autonomy}><option value="conservative">Conservadora: escala ante cualquier duda</option><option value="standard">Estándar</option><option value="high">Alta: cierra ventas completas</option></Select>
-                </Field>
-                <div className="md:col-span-2">
-                  <Checkbox name="allow_payment_links" defaultChecked={s.allow_payment_links} label="Puede enviar enlaces de pago" hint="Siempre por el importe exacto calculado por el servidor." />
-                  <Checkbox name="require_seller_confirmation" defaultChecked={s.require_seller_confirmation} label="Los pedidos creados por la IA requieren confirmación de un vendedor" />
-                </div>
+                {salesEnabled() ? (
+                  <>
+                    <Field label="Nivel de autonomía">
+                      <Select name="autonomy" defaultValue={s.autonomy}><option value="conservative">Conservadora: escala ante cualquier duda</option><option value="standard">Estándar</option><option value="high">Alta: cierra ventas completas</option></Select>
+                    </Field>
+                    <div className="md:col-span-2">
+                      <Checkbox name="allow_payment_links" defaultChecked={s.allow_payment_links} label="Puede enviar enlaces de pago" hint="Siempre por el importe exacto calculado por el servidor." />
+                      <Checkbox name="require_seller_confirmation" defaultChecked={s.require_seller_confirmation} label="Los pedidos creados por la IA requieren confirmación de un vendedor" />
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* Chatbot sencillo: no vende; se conservan los valores guardados */}
+                    <input type="hidden" name="autonomy" value={s.autonomy} />
+                    {s.require_seller_confirmation && <input type="hidden" name="require_seller_confirmation" value="on" />}
+                  </>
+                )}
               </div>
               <div className="mt-5 grid gap-1">
                 <p className="text-[12px] font-medium text-ink-2">Pasar a una persona cuando…</p>
                 <Checkbox checked disabled readOnly label="El cliente lo pide" hint="Siempre activo." />
-                <Checkbox checked disabled readOnly label="Pide un descuento mayor del autorizado" hint="Siempre activo." />
+                <Checkbox checked disabled readOnly label={salesEnabled() ? "Pide un descuento mayor del autorizado" : "Quiere comprar, reservar o pide un presupuesto o descuento"} hint="Siempre activo." />
                 <Checkbox name="on_complaint" defaultChecked={rules.on_complaint !== false} label="Hay una queja o incidencia" />
                 <Checkbox name="on_angry" defaultChecked={rules.on_angry !== false} label="El cliente está enfadado" />
                 <Checkbox name="on_return" defaultChecked={rules.on_return !== false} label="Solicita una devolución" />
-                <Checkbox name="on_payment_issue" defaultChecked={rules.on_payment_issue !== false} label="Hay un problema con el pago" />
+                {salesEnabled() ? <Checkbox name="on_payment_issue" defaultChecked={rules.on_payment_issue !== false} label="Hay un problema con el pago" /> : rules.on_payment_issue !== false && <input type="hidden" name="on_payment_issue" value="on" />}
                 <Checkbox name="on_missing_info" defaultChecked={rules.on_missing_info !== false} label="Falta información para responder con seguridad" />
-                <Field label="…o el pedido supera (€)" className="mt-2 max-w-48" hint="Vacío = sin límite."><Input name="handoff_above" inputMode="decimal" defaultValue={rules.order_total_above_cents ? String(Number(rules.order_total_above_cents) / 100) : ""} /></Field>
+                {salesEnabled() && <Field label="…o el pedido supera (€)" className="mt-2 max-w-48" hint="Vacío = sin límite."><Input name="handoff_above" inputMode="decimal" defaultValue={rules.order_total_above_cents ? String(Number(rules.order_total_above_cents) / 100) : ""} /></Field>}
               </div>
             </Section>
             <Section title="Modelo y rendimiento" description="Proveedor intercambiable. Las claves se guardan cifradas en Ajustes → Integraciones.">

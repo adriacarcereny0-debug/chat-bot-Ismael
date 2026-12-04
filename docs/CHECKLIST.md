@@ -53,7 +53,7 @@ Estados:
 - [x] Respuestas incorrectas: la guarda contrasta los importes y datos con la BD. Si no cuadran: reintento con el modelo avanzado y, después, traspaso a humano.
 - [x] Descuentos no autorizados: márgenes en el servidor, con aprobación humana por encima.
 - [x] Alertas: avisos en el panel y alertas de escritorio para traspasos, límites de gasto, parada de emergencia y fallos de envío.
-- [x] Recuperación tras caídas: colas persistentes en Redis, reintentos con espera, barrido de trabajos atascados y reinicio automático del worker en Railway.
+- [x] Recuperación tras caídas: todo el estado en Postgres, reintentos con espera, cerrojos por conversación y barrido de trabajos atascados (con cada aviso de Meta y con Vercel Cron). Con Redis opcional: colas BullMQ y worker.
 - [x] Aislamiento entre empresas: consultas filtradas por empresa y RLS en todas las tablas. Probado con un usuario autenticado leyendo otra empresa.
 
 ### Experiencia del vendedor
@@ -81,14 +81,14 @@ Estados:
 | Vercel Blob (archivos) | ◐ almacén creado y conectado (`BLOB_READ_WRITE_TOKEN`); falta subir una foto real desde el panel |
 | Anthropic | ☐ pendiente de clave |
 | OpenAI (audio y embeddings) | ☐ pendiente de clave |
-| Stripe (pago de prueba y webhook) | ☐ pendiente de clave de pruebas |
+| Stripe | — descartado por decisión (sin pagos; `SALES_FEATURES=false`) |
 | Vercel | ◐ proyecto `mueblebot-staging` creado y compilando en Vercel (https://mueblebot-staging-adriaprojects.vercel.app); faltan Redis, Meta y Stripe |
-| Railway (worker + Redis) | ☐ pendiente de proyecto |
+| Railway (worker + Redis) | — descartado por decisión: todo se procesa en Vercel (`after()` + barrido + cron diario) |
 | PostgreSQL 16 + Redis 7 locales | ☑ probados (pruebas de integración y e2e) |
 
 ## 3. Pendiente
 
-- [ ] Ejecutar el plan de validación de [STAGING.md §8](STAGING.md#8-plan-de-validación-con-servicios-reales) y marcar la tabla anterior.
+- [ ] Ejecutar el plan de validación de [STAGING.md §4](STAGING.md#4-plan-de-validación-con-servicios-reales) y marcar la tabla anterior.
 - [ ] Una o dos semanas en **modo copiloto** con la primera tienda antes del modo automático.
 - [ ] Calibrar los umbrales del enrutado de modelos con conversaciones reales. Revisarlo en *Uso y límites → Respuestas por nivel*.
 - [ ] Las respuestas directas sólo existen en español. En otros idiomas responde la IA.
@@ -97,21 +97,13 @@ Estados:
 
 ## 4. Acciones que debes hacer tú
 
-Sigue [STAGING.md](STAGING.md) paso a paso. Resumen:
+Configuración elegida: **chatbot sencillo, solo Vercel + Neon** (sin Stripe ni Railway). Sigue [STAGING.md](STAGING.md). Resumen:
 
-1. ~~Neon y Blob~~: hecho (base migrada y almacén conectado).
-2. **Railway**: crear el proyecto con Redis y el worker desde este repositorio, y pegar las variables.
-3. **Vercel**: el proyecto `mueblebot-staging` ya está creado, con `APP_ENV`, `APP_URL`, `ENCRYPTION_KEY`, `META_WEBHOOK_VERIFY_TOKEN` y la configuración básica. Falta añadir Redis y Meta y pulsar *Redeploy*.
-4. **Meta**:
-   - crear la app de desarrollo;
-   - añadir tu móvil como destinatario de prueba;
-   - generar el token de usuario del sistema y conectarlo en el panel;
-   - configurar el webhook.
-   - Para coexistencia y Embedded Signup: verificación de empresa y alta como Tech Provider (puede tardar días).
-5. **Stripe**: activar el modo de pruebas, copiar la `sk_test_…` y crear el endpoint del webhook.
-6. **Anthropic y OpenAI**: crear las claves de staging y fijar un límite de gasto en cada consola.
-7. Ejecutar `railway run npm run verify` hasta que todo salga en **OK**.
-8. Hacer las 15 pruebas de [STAGING.md §8](STAGING.md#8-plan-de-validación-con-servicios-reales) con tu móvil como número de prueba.
-9. **Legal**: política de privacidad, DPA con los proveedores y textos de las plantillas de marketing.
+1. ~~Neon, Blob, Vercel, cron~~: hecho.
+2. Activar la verificación en dos pasos en *Ajustes → Seguridad*.
+3. **Meta**: crear la app de desarrollo, añadir tu móvil como destinatario, poner `META_APP_ID`, `NEXT_PUBLIC_META_APP_ID` y `META_APP_SECRET` en Vercel (y *Redeploy*), conectar el número en *Ajustes → WhatsApp → Conexión manual* y configurar el webhook.
+4. **Anthropic** (y opcionalmente OpenAI para notas de voz): clave en *Ajustes → Integraciones*, con límite de gasto en su consola.
+5. Hacer las pruebas de [STAGING.md §4](STAGING.md#4-plan-de-validación-con-servicios-reales) con tu móvil como número de prueba.
+6. **Legal**: política de privacidad y aviso de que es un asistente automático.
 
-Nunca pegues claves en un chat ni en el repositorio. Introdúcelas sólo en los paneles de variables de Vercel o Railway, o en *Ajustes → Integraciones* del panel, donde se cifran.
+Nunca pegues claves en un chat ni en el repositorio. Introdúcelas sólo en el panel de variables de Vercel o en *Ajustes → Integraciones* del panel, donde se cifran.

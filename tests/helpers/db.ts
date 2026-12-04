@@ -6,7 +6,7 @@ export async function resetDb() {
   const sql = db();
   const tables = await sql`select tablename from pg_tables where schemaname = 'public' and tablename not in ('_migrations','plans')`;
   await sql.unsafe(`truncate ${tables.map((t) => `public."${t.tablename}"`).join(", ")} restart identity cascade`);
-  await redis().flushdb();
+  if (process.env.REDIS_URL) await redis().flushdb();
 }
 
 export const PHONE_NUMBER_ID = "1111111111";

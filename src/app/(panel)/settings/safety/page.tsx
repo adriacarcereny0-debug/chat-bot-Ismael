@@ -7,6 +7,7 @@ import { emergencyStop, resumeAi, saveBudgets, saveTestMode } from "@/server/act
 import { dailyAiSpendCents, monthlyAiSpendCents } from "@/server/usage";
 import { platformAiEnabled } from "@/server/send-gate";
 import { dateTime } from "@/lib/format";
+import { salesEnabled } from "@/lib/env";
 
 export const metadata = { title: "Seguridad comercial" };
 
@@ -99,8 +100,8 @@ export default async function SafetyPage() {
             <li>Antes de enviar cada mensaje automático se vuelve a comprobar: baja del cliente, intervención humana, pausa, parada de emergencia y modo prueba.</li>
             <li>Si un vendedor escribe (desde el panel o desde el móvil), lo que la IA tuviera preparado se descarta.</li>
             <li>Los precios, descuentos y totales que escribe la IA se contrastan con la base de datos; si no cuadran, el mensaje no sale y la conversación pasa al equipo.</li>
-            <li>Los descuentos sólo se aplican dentro de los márgenes configurados en Negociación; por encima, se pide aprobación.</li>
-            <li>Un presupuesto genera como mucho un pedido, aunque se confirme varias veces a la vez.</li>
+            {salesEnabled() && <li>Los descuentos sólo se aplican dentro de los márgenes configurados en Negociación; por encima, se pide aprobación.</li>}
+            {salesEnabled() && <li>Un presupuesto genera como mucho un pedido, aunque se confirme varias veces a la vez.</li>}
             <li>Cada mensaje entrante se procesa una sola vez y cada respuesta tiene una clave única: no se envían duplicados aunque Meta repita la notificación o el servidor se reinicie.</li>
             <li>Tras una caída, los trabajos pendientes se reanudan solos; los envíos con resultado incierto no se repiten para no duplicar.</li>
           </ul>

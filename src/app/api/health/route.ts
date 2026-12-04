@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { redis } from "@/lib/redis";
+import { redisEnabled } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -16,12 +17,15 @@ export async function GET() {
   } catch {
     checks.database = "error";
   }
-  try {
-    await withTimeout(redis().ping());
-    checks.redis = "ok";
-  } catch {
-    checks.redis = "error";
+  if (redisEnabled()) {
+    try {
+      await withTimeout(redis().ping());
+      checks.redis = "ok";
+    } catch {
+      checks.redis = "error";
+    }
   }
   const ok = Object.values(checks).every((v) => v === "ok");
+  checks.queue = redisEnabled() ? "redis" : "vercel";
   return Response.json({ ok, checks }, { status: ok ? 200 : 503 });
 }

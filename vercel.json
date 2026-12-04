@@ -3,7 +3,10 @@
   "framework": "nextjs",
   "regions": ["fra1"],
   "functions": {
-    "src/app/api/webhooks/**/route.ts": { "maxDuration": 15 },
+    "src/app/api/webhooks/whatsapp/route.ts": { "maxDuration": 300 },
+    "src/app/api/webhooks/stripe/**/route.ts": { "maxDuration": 15 },
+    "src/app/api/cron/route.ts": { "maxDuration": 300 },
     "src/app/api/export/**/route.ts": { "maxDuration": 60 }
-  }
+  },
+  "crons": [{ "path": "/api/cron", "schedule": "17 4 * * *" }]
 }

@@ -1,11 +1,15 @@
-import { env } from "@/lib/env";
+import { env, redisEnabled } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { safeEqual } from "@/lib/crypto";
 import { verifyMetaSignature } from "@/whatsapp/webhook";
 import { intakeWhatsAppWebhook } from "@/server/webhook-intake";
+import { scheduleAfterResponse } from "@/queue/queues";
+import { runScheduledTasks } from "@/server/sweep";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/** Sin Redis, la respuesta de la IA se genera aquí mismo tras contestar a Meta (after()). */
+export const maxDuration = 300;
 
 /** Verificación del webhook (hub.challenge) al configurarlo en Meta. */
 export async function GET(req: Request) {
@@ -35,6 +39,7 @@ export async function POST(req: Request) {
   }
   try {
     const r = await intakeWhatsAppWebhook(body);
+    if (!redisEnabled()) scheduleAfterResponse(runScheduledTasks); // barrido y tareas periódicas, sin worker
     return Response.json({ ok: true, ...r });
   } catch (e) {
     // 500 => Meta reintenta la entrega (los duplicados se descartan por clave única)

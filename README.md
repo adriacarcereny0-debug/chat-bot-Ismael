@@ -1,10 +1,13 @@
 # MuebleBot
 
-Asistente comercial con IA para tiendas de muebles sobre la **API oficial de WhatsApp Business Cloud** (Meta), con panel de gestión completo y arquitectura multiempresa preparada para venderse como SaaS.
+Chatbot con IA para tiendas de muebles sobre la **API oficial de WhatsApp Business Cloud** (Meta), con panel de gestión y arquitectura multiempresa.
+
+> **Configuración actual: chatbot sencillo, solo Vercel + Neon.** El asistente atiende y resuelve dudas (productos, precios, stock, fotos, horario, políticas) y pasa a una persona todo lo que sea comprar, presupuestos, descuentos o entregas. No hay pagos (Stripe), ni Redis, ni worker aparte (Railway): los mensajes se procesan dentro de Vercel.
+> Los módulos de venta (presupuestos, pedidos, pagos, entregas, automatizaciones) siguen en el código, desactivados con `SALES_FEATURES=false`. Redis + worker siguen siendo opcionales (`REDIS_URL`) para volumen alto.
 
 - **Atiende por WhatsApp** en el idioma del cliente: texto, audios (transcritos), fotos (interpretadas), documentos, ubicaciones y respuestas a anuncios.
 - **No inventa nada**: precios, stock, descuentos, portes y plazos se leen siempre del catálogo y la logística. El backend valida cada importe que la IA escribe.
-- **Vende**: recomienda, compara, calcula portes y montaje, negocia dentro de los márgenes privados, genera presupuestos y pedidos, envía enlaces de pago de Stripe y emite la factura.
+- **Vende** (solo con `SALES_FEATURES=true`): recomienda, compara, calcula portes y montaje, negocia dentro de los márgenes privados, genera presupuestos y pedidos, envía enlaces de pago de Stripe y emite la factura.
 - **Trabaja con personas**: modos automático, copiloto (borradores aprobables) y manual, con traspaso por enfado, petición expresa, descuentos fuera de margen o error de la IA. Convive con la app WhatsApp Business del móvil (coexistencia).
 - **Panel**: bandeja tipo helpdesk, CRM con kanban, catálogo con importación CSV/Excel y API, ventas (pedidos, presupuestos, descuentos, devoluciones, facturas), asistente IA y base de conocimiento (RAG), automatizaciones visuales, entregas y franjas, avisos, ajustes, seguridad (2FA, auditoría) y superadministración.
 
@@ -12,7 +15,7 @@ Asistente comercial con IA para tiendas de muebles sobre la **API oficial de Wha
 
 - Node.js 22+
 - PostgreSQL 15+ (Neon en staging y producción)
-- Redis 6.2+ (BullMQ)
+- Opcional: Redis 6.2+ (BullMQ) y el worker, solo para mucho volumen. Sin `REDIS_URL` todo funciona en Vercel.
 
 ## Puesta en marcha local
 
@@ -24,7 +27,7 @@ npm install
 cp .env.example .env.local
 ```
 
-Rellena al menos `DATABASE_URL`, `REDIS_URL` y `ENCRYPTION_KEY` (`openssl rand -base64 32`). Para no tener que registrarte en local puedes añadir `DEV_AUTH_BYPASS_EMAIL=tu@email.local` (acceso de desarrollo, bloqueado en producción); si no, crea una cuenta en `/signup`.
+Rellena al menos `DATABASE_URL` y `ENCRYPTION_KEY` (`openssl rand -base64 32`). Para no tener que registrarte en local puedes añadir `DEV_AUTH_BYPASS_EMAIL=tu@email.local` (acceso de desarrollo, bloqueado en producción); si no, crea una cuenta en `/signup`.
 
 ```bash
 npm run db:migrate
@@ -38,11 +41,7 @@ npm run db:seed-demo
 npm run dev
 ```
 
-```bash
-npm run worker:dev
-```
-
-El panel queda en http://localhost:3000. El worker procesa webhooks, IA, medios, envíos y tareas programadas: sin él los mensajes se reciben pero no se contestan.
+El panel queda en http://localhost:3000. Sin `REDIS_URL`, cada mensaje se procesa en la propia petición del webhook (después de responder a Meta, con `after()`); el barrido de recuperación y las tareas periódicas se lanzan desde el webhook y desde Vercel Cron (`/api/cron`, una vez al día). Si pones `REDIS_URL`, arranca además el worker con `npm run worker:dev`.
 
 Las migraciones crean también el esquema `auth` (usuarios, sesiones y 2FA de la propia app). Los datos de `db:seed-demo` son de demostración y el script se niega a ejecutarse con `NODE_ENV=production`.
 

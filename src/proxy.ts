@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC = [/^\/login/, /^\/signup/, /^\/invite\//, /^\/pago\//, /^\/api\/(webhooks\/|health$|v1\/)/, /^\/legal/];
+const PUBLIC = [/^\/login/, /^\/signup/, /^\/invite\//, /^\/pago\//, /^\/api\/(webhooks\/|health$|cron$|v1\/)/, /^\/legal/];
+
+/** Módulos de venta: desactivados salvo SALES_FEATURES=true (chatbot sencillo de atención). */
+const SALES_ONLY = [/^\/sales(\/|$)/, /^\/logistics(\/|$)/, /^\/automations(\/|$)/, /^\/ai\/negotiation(\/|$)/, /^\/pago\//];
+const SALES_API = /^\/api\/webhooks\/stripe(\/|$)/;
 
 /**
  * Filtro rápido: sin cookie de sesión no se entra al panel.
@@ -9,6 +13,10 @@ const PUBLIC = [/^\/login/, /^\/signup/, /^\/invite\//, /^\/pago\//, /^\/api\/(w
  */
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  if (process.env.SALES_FEATURES !== "true") {
+    if (SALES_API.test(path)) return new NextResponse("Not found", { status: 404 });
+    if (SALES_ONLY.some((r) => r.test(path))) return NextResponse.redirect(new URL("/", request.url));
+  }
   const reqHeaders = new Headers(request.headers);
   reqHeaders.set("x-mb-path", path);
   const isPublic = PUBLIC.some((r) => r.test(path));

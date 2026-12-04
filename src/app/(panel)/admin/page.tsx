@@ -5,16 +5,27 @@ import { ActionForm, ConfirmSubmit, SubmitButton } from "@/components/ui/client"
 import { setOrgStatus, setPlatformAi, setWaRates } from "@/server/actions/platform";
 import { platformAiEnabled } from "@/server/send-gate";
 import { QUEUES, queue } from "@/queue/queues";
+import { redisEnabled } from "@/lib/env";
 import { microsToMoney, relTime } from "@/lib/format";
 
 export const metadata = { title: "Plataforma" };
 export const dynamic = "force-dynamic";
 
+/** Sin Redis la "cola" es la propia base de datos: trabajo pendiente según su estado. */
+async function pendingWork() {
+  const [r] = await db()`select
+      (select count(*)::int from webhook_events where processed_at is null and received_at > now() - interval '2 days') as webhooks,
+      (select count(*)::int from messages where direction = 'in' and processed_at is null and created_at > now() - interval '2 days') as inbound,
+      (select count(*)::int from messages where direction = 'out' and status = 'queued') as outbound,
+      (select count(*)::int from messages where direction = 'out' and status = 'failed' and created_at > now() - interval '1 day') as failed`;
+  return r as { webhooks: number; inbound: number; outbound: number; failed: number };
+}
+
 async function queueStats() {
   try {
     return await Promise.all(
       Object.values(QUEUES).map(async (n) => {
-        const c = (await queue(n).getJobCounts("waiting", "active", "delayed", "failed")) as Record<string, number>;
+        const c = (await (await queue(n)).getJobCounts("waiting", "active", "delayed", "failed")) as Record<string, number>;
         return { name: n, waiting: c.waiting ?? 0, active: c.active ?? 0, delayed: c.delayed ?? 0, failed: c.failed ?? 0 };
       }),
     );
@@ -37,7 +48,8 @@ export default async function AdminPage() {
       (select count(*)::int from messages where direction = 'out' and status = 'failed' and created_at > now() - interval '24 hours') as failed24,
       (select count(*)::int from conversations where ai_status = 'thinking' and updated_at < now() - interval '5 minutes') as stuck,
       (select coalesce(sum(cost_micros), 0)::bigint from usage_events where kind <> 'whatsapp' and created_at > now() - interval '30 days') as ai30`;
-  const queues = await queueStats();
+  const inline = !redisEnabled();
+  const [queues, pending] = await Promise.all([inline ? null : queueStats(), inline ? pendingWork() : null]);
   const platformAi = await platformAiEnabled();
   return (
     <>
@@ -63,7 +75,20 @@ export default async function AdminPage() {
         </section>
         <section className="grid gap-2">
           <h2 className="text-[13.5px] font-semibold">Colas</h2>
-          {queues ? (
+          {pending ? (
+            <>
+              <p className="text-[12.5px] text-ink-3">Sin Redis: los mensajes se procesan dentro de Vercel y lo pendiente se recupera automáticamente cada minuto con actividad (y una vez al día como mínimo).</p>
+              <Table>
+                <thead><tr><Th>Pendiente</Th><Th className="text-right">Cantidad</Th></tr></thead>
+                <tbody>
+                  <tr><Td>Avisos de Meta sin procesar</Td><Td className="text-right tabular">{pending.webhooks}</Td></tr>
+                  <tr><Td>Mensajes de clientes sin responder</Td><Td className="text-right tabular">{pending.inbound}</Td></tr>
+                  <tr><Td>Mensajes en cola de envío</Td><Td className="text-right tabular">{pending.outbound}</Td></tr>
+                  <tr><Td>Envíos fallidos (24 h)</Td><Td className={`text-right tabular ${pending.failed ? "text-danger" : ""}`}>{pending.failed}</Td></tr>
+                </tbody>
+              </Table>
+            </>
+          ) : queues ? (
             <Table>
               <thead><tr><Th>Cola</Th><Th className="text-right">En espera</Th><Th className="text-right">Activas</Th><Th className="text-right">Programadas</Th><Th className="text-right">Fallidas</Th></tr></thead>
               <tbody>{queues.map((q) => <tr key={q.name}><Td className="font-mono text-[12.5px]">{q.name}</Td><Td className="text-right tabular">{q.waiting}</Td><Td className="text-right tabular">{q.active}</Td><Td className="text-right tabular">{q.delayed}</Td><Td className={`text-right tabular ${q.failed ? "text-danger" : ""}`}>{q.failed}</Td></tr>)}</tbody>

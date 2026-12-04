@@ -1,10 +1,11 @@
 import { test, expect } from "@playwright/test";
 
 test.describe("Puesta en marcha y seguridad comercial", () => {
-  test("asistente de 8 pasos y simulador sin envíos reales", async ({ page }) => {
+  test("asistente de puesta en marcha (6 pasos) y simulador sin envíos reales", async ({ page }) => {
     await page.goto("/setup");
     await expect(page.getByRole("heading", { name: "Puesta en marcha" })).toBeVisible();
-    await expect(page.locator("ol > li")).toHaveCount(8);
+    await expect(page.locator("ol > li")).toHaveCount(6);
+    await expect(page.getByText("Transporte", { exact: true })).toHaveCount(0);
     // Saludo: respuesta directa desde los datos de la tienda (no necesita clave de IA)
     await page.getByLabel("Mensaje de prueba").fill("hola");
     await page.getByRole("button", { name: "Enviar" }).click();

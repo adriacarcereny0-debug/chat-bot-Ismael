@@ -1,5 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
+import { salesEnabled } from "@/lib/env";
 import { providerKey } from "@/ai/providers";
 
 export type StepKey = "company" | "whatsapp" | "catalog" | "prices" | "shipping" | "ai" | "test" | "activate";
@@ -28,5 +29,7 @@ export async function setupSteps(orgId: string): Promise<{ steps: Step[]; aiKey:
     { key: "test", title: "Prueba el chatbot", done: r.sim_replies > 0, detail: "Escribe como si fueras un cliente. Usa tus datos reales, pero no envía nada por WhatsApp.", href: "/setup#simulador", cta: "Probar" },
     { key: "activate", title: "Activa las respuestas automáticas", done: !r.test_mode && r.ai_enabled && r.wa > 0, detail: r.test_mode ? "Ahora estás en modo prueba: no se envía nada a clientes reales." : "El asistente atiende a tus clientes.", href: "/setup#activar", cta: "Activar" },
   ];
-  return { steps, aiKey, testMode: r.test_mode, aiEnabled: r.ai_enabled };
+  // Chatbot sencillo: sin precios negociables ni transporte que configurar
+  const visible = salesEnabled() ? steps : steps.filter((st) => st.key !== "prices" && st.key !== "shipping");
+  return { steps: visible, aiKey, testMode: r.test_mode, aiEnabled: r.ai_enabled };
 }

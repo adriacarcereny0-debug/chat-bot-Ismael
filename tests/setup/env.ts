@@ -9,3 +9,4 @@ process.env.META_GRAPH_BASE_URL = "https://graph.test";
 process.env.APP_URL = "https://app.test";
 process.env.LOG_LEVEL = "silent";
 process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
+process.env.SALES_FEATURES = process.env.SALES_FEATURES ?? "true"; // las pruebas existentes cubren también el módulo de ventas

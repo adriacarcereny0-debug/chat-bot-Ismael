@@ -1,5 +1,8 @@
 # Arquitectura
 
+> **Configuración actual (diciembre 2026): solo Vercel + Neon, chatbot sencillo.** Sin `REDIS_URL` no hay worker ni Railway: cada mensaje se procesa en la función del webhook (`after()`), con cerrojos y límites en Postgres y un barrido de recuperación que se lanza con los avisos de Meta y con Vercel Cron (`/api/cron`). Con `SALES_FEATURES=false` están desactivados ventas, pagos (Stripe), entregas y automatizaciones. Lo que este documento dice de Redis, Railway o Stripe aplica solo si se activan. Guía vigente: [STAGING.md](STAGING.md).
+
+
 ## Visión general
 
 ```

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { salesEnabled } from "@/lib/env";
 import { requirePage } from "@/server/auth";
 import { dashboardData } from "@/server/queries/dashboard";
 import { Badge, Empty, Notice, Page, PageHeader, Panel, Stat, Tabs } from "@/components/ui";
@@ -15,6 +16,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const days = [7, 30, 90].includes(Number(sp.d)) ? Number(sp.d) : 30;
   const { k, frt, daily, stages, topProducts, handoffReasons, attention, health } = await dashboardData(ctx.orgId, days, ctx.org.timezone);
   const cur = ctx.org.currency;
+  const sales = salesEnabled();
   const aiPct = Number(health.ai_month_micros) / 1e4 / Math.max(1, health.ai_budget_cents);
 
   return (
@@ -47,8 +49,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <Panel className="grid grid-cols-2 divide-line md:grid-cols-4 md:divide-x [&>*:nth-child(n+3)]:border-t [&>*:nth-child(n+3)]:border-line md:[&>*:nth-child(n+3)]:border-t-0">
           <Stat label="Conversaciones" value={k.conversations.toLocaleString("es-ES")} sub={`${k.new_customers} clientes nuevos`} />
           <Stat label="Atendidas sólo por la IA" value={percent(k.ai_resolved, k.conversations)} sub={`${k.handoffs} pasadas a persona`} />
-          <Stat label="Pedidos" value={k.orders.toLocaleString("es-ES")} sub={`${k.orders_ai} creados por la IA · ${percent(k.orders, k.active_customers)} conversión`} />
-          <Stat label="Ventas cobradas" value={formatMoney(Number(k.revenue_paid), cur)} sub={`${formatMoney(Number(k.revenue_orders), cur)} en pedidos`} />
+          {sales ? (
+            <>
+              <Stat label="Pedidos" value={k.orders.toLocaleString("es-ES")} sub={`${k.orders_ai} creados por la IA · ${percent(k.orders, k.active_customers)} conversión`} />
+              <Stat label="Ventas cobradas" value={formatMoney(Number(k.revenue_paid), cur)} sub={`${formatMoney(Number(k.revenue_orders), cur)} en pedidos`} />
+            </>
+          ) : (
+            <>
+              <Stat label="1.ª respuesta (mediana)" value={duration(frt.median_s)} sub={frt.unanswered ? `${frt.unanswered} sin responder` : "todas respondidas"} />
+              <Stat label="Mensajes recibidos" value={k.msgs_in.toLocaleString("es-ES")} sub={`${k.msgs_ai} IA · ${k.msgs_human} equipo`} />
+            </>
+          )}
         </Panel>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -62,8 +73,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             </div>
           </Panel>
           <Panel className="grid grid-cols-2 content-start divide-line [&>*:nth-child(odd)]:border-r [&>*:nth-child(n+3)]:border-t [&>*]:border-line">
-            <Stat label="1.ª respuesta (mediana)" value={duration(frt.median_s)} sub={frt.unanswered ? `${frt.unanswered} sin responder` : "todas respondidas"} />
-            <Stat label="Mensajes recibidos" value={k.msgs_in.toLocaleString("es-ES")} sub={`${k.msgs_ai} IA · ${k.msgs_human} equipo`} />
+            {sales && <Stat label="1.ª respuesta (mediana)" value={duration(frt.median_s)} sub={frt.unanswered ? `${frt.unanswered} sin responder` : "todas respondidas"} />}
+            {sales && <Stat label="Mensajes recibidos" value={k.msgs_in.toLocaleString("es-ES")} sub={`${k.msgs_ai} IA · ${k.msgs_human} equipo`} />}
             <Stat label="Coste de IA" value={microsToMoney(k.ai_cost_micros, "USD")} sub={k.conversations ? `${microsToMoney(Number(k.ai_cost_micros) / k.conversations, "USD")} por conversación` : "—"} />
             <Stat label="Coste de WhatsApp" value={microsToMoney(k.wa_cost_micros, k.wa_currency ?? "USD")} sub="estimado según tarifas configuradas" />
           </Panel>
@@ -92,30 +103,40 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 </li>
               ))}
             </ul>
-            {k.pending_discounts > 0 && (
+            {sales && k.pending_discounts > 0 && (
               <Link href="/sales/discounts" className="mt-3 block text-[12.5px] text-warn hover:underline">
                 {k.pending_discounts} petición(es) de descuento pendientes
               </Link>
             )}
           </Panel>
-          <Panel className="p-4">
+          {sales && <Panel className="p-4">
             <h2 className="text-[13px] font-semibold">Embudo de clientes</h2>
             <div className="mt-3">
               <BarList data={STAGES.map((s) => ({ label: STAGE_LABEL[s.id], value: stages.find((x) => x.stage === s.id)?.n ?? 0 }))} />
             </div>
-          </Panel>
-          <Panel className="p-4">
-            <h2 className="text-[13px] font-semibold">Más vendidos</h2>
-            <div className="mt-3">
-              {topProducts.length ? (
-                <BarList data={topProducts.map((p) => ({ label: p.name, value: p.units }))} format={(n) => `${n} ud.`} />
-              ) : (
-                <p className="text-[12.5px] text-ink-3">Aún no hay pedidos en este periodo.</p>
-              )}
-            </div>
+          </Panel>}
+          <Panel className={sales ? "p-4" : "p-4 lg:col-span-2"}>
+            {sales && (
+              <>
+                <h2 className="text-[13px] font-semibold">Más vendidos</h2>
+                <div className="mt-3">
+                  {topProducts.length ? (
+                    <BarList data={topProducts.map((p) => ({ label: p.name, value: p.units }))} format={(n) => `${n} ud.`} />
+                  ) : (
+                    <p className="text-[12.5px] text-ink-3">Aún no hay pedidos en este periodo.</p>
+                  )}
+                </div>
+              </>
+            )}
+            {!sales && handoffReasons.length === 0 && (
+              <>
+                <h2 className="text-[13px] font-semibold">Motivos de traspaso a persona</h2>
+                <p className="mt-3 text-[12.5px] text-ink-3">Ninguna conversación pasada a persona en este periodo.</p>
+              </>
+            )}
             {handoffReasons.length > 0 && (
               <>
-                <h2 className="mt-6 text-[13px] font-semibold">Motivos de traspaso a persona</h2>
+                <h2 className={sales ? "mt-6 text-[13px] font-semibold" : "text-[13px] font-semibold"}>Motivos de traspaso a persona</h2>
                 <div className="mt-3">
                   <BarList data={handoffReasons.map((h) => ({ label: HANDOFF_LABELS[h.reason as HandoffReason] ?? h.reason, value: h.n }))} />
                 </div>

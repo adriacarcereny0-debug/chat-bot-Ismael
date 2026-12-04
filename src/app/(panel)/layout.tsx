@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
+import { env, salesEnabled } from "@/lib/env";
 import { requirePage, can } from "@/server/auth";
 import { signOut } from "@/server/actions/session";
 import { Nav, type NavItem } from "@/components/panel/nav";
@@ -23,16 +23,16 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       (select test_mode from organizations where id = ${ctx.orgId}) as test_mode,
       coalesce((select value <> 'false'::jsonb from platform_flags where key = 'ai_enabled'), true) as platform_ai`;
 
+  const sales = salesEnabled();
   const items: NavItem[] = [
     { href: "/", label: "Inicio", icon: "home" },
     ...(can(ctx, "admin") && counts.test_mode ? [{ href: "/setup", label: "Puesta en marcha", icon: "setup" } as NavItem] : []),
     { href: "/inbox", label: "Bandeja", icon: "inbox", badge: counts.pending_human, urgent: counts.urgent > 0 },
     { href: "/crm", label: "Clientes", icon: "crm" },
     { href: "/products", label: "Catálogo", icon: "products" },
-    { href: "/sales", label: "Ventas", icon: "sales" },
+    ...(sales ? [{ href: "/sales", label: "Ventas", icon: "sales" } as NavItem] : []),
     { href: "/ai", label: "Asistente IA", icon: "ai" },
-    { href: "/automations", label: "Automatizaciones", icon: "automations" },
-    { href: "/logistics", label: "Entregas", icon: "logistics" },
+    ...(sales ? [{ href: "/automations", label: "Automatizaciones", icon: "automations" } as NavItem, { href: "/logistics", label: "Entregas", icon: "logistics" } as NavItem] : []),
     { href: "/notifications", label: "Avisos", icon: "bell", badge: counts.notifications },
   ];
   if (can(ctx, "admin")) items.push({ href: "/settings", label: "Ajustes", icon: "settings" });

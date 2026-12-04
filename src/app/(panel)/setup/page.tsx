@@ -16,7 +16,7 @@ export default async function SetupPage() {
   const ctx = await requirePage("admin");
   const [{ steps, aiKey, testMode, aiEnabled }, sim] = await Promise.all([setupSteps(ctx.orgId), sandboxTranscript(ctx.orgId)]);
   const done = steps.filter((s) => s.done).length;
-  const ready = steps.find((s) => s.key === "whatsapp")!.done && steps.find((s) => s.key === "catalog")!.done && steps.find((s) => s.key === "shipping")!.done;
+  const ready = steps.find((s) => s.key === "whatsapp")!.done && steps.find((s) => s.key === "catalog")!.done && (steps.find((s) => s.key === "shipping")?.done ?? true);
 
   return (
     <>
@@ -35,7 +35,7 @@ export default async function SetupPage() {
           ))}
         </ol>
 
-        <Section title="7. Prueba el chatbot" description="Escribe como lo haría un cliente («busco un canapé de 150», «¿me lo dejas más barato?», «quiero hablar con una persona»). Se usan tu catálogo, precios, transporte y reglas reales, pero nada sale por WhatsApp: no se registran pedidos, no se toca el stock ni se generan cobros.">
+        <Section title={`${steps.findIndex((s) => s.key === "test") + 1}. Prueba el chatbot`} description="Escribe como lo haría un cliente («busco un canapé de 150», «¿tenéis el sofá en gris?», «quiero hablar con una persona»). Se usan tu catálogo, precios y reglas reales, pero nada sale por WhatsApp.">
           <div id="simulador" className="grid gap-3">
             {!aiKey && <Notice tone="warn">Falta la clave del proveedor de IA: sólo funcionarán las respuestas directas (saludo, horario, dirección, preguntas frecuentes). Añádela en Ajustes → Integraciones.</Notice>}
             {!aiEnabled && <Notice tone="danger">La IA está detenida (parada de emergencia). El simulador mostrará el traspaso al equipo.</Notice>}
@@ -69,11 +69,11 @@ export default async function SetupPage() {
           </div>
         </Section>
 
-        <Section title="8. Activa las respuestas automáticas" description="Mientras estés en modo prueba el asistente trabaja pero no envía nada a clientes reales (sólo a tus números de prueba). Puedes volver al modo prueba o usar la parada de emergencia en cualquier momento.">
+        <Section title={`${steps.findIndex((s) => s.key === "activate") + 1}. Activa las respuestas automáticas`} description="Mientras estés en modo prueba el asistente trabaja pero no envía nada a clientes reales (sólo a tus números de prueba). Puedes volver al modo prueba o usar la parada de emergencia en cualquier momento.">
           <div id="activar" className="grid gap-3">
             {testMode ? (
               <>
-                {!ready && <Notice tone="warn">Para activar necesitas: WhatsApp conectado, al menos un producto y una zona de transporte.</Notice>}
+                {!ready && <Notice tone="warn">Para activar necesitas: WhatsApp conectado{steps.some((s) => s.key === "shipping") ? ", al menos un producto y una zona de transporte" : " y al menos un producto"}.</Notice>}
                 <ActionForm action={activateAutoReplies}>
                   <ConfirmSubmit variant="primary" size="md" message="A partir de ahora el asistente responderá a tus clientes reales por WhatsApp. ¿Activar?">Activar respuestas automáticas</ConfirmSubmit>
                 </ActionForm>

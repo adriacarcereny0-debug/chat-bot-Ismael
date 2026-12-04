@@ -1,5 +1,5 @@
 /**
- * Worker persistente (Railway / Render / Fly / VPS). Procesa:
+ * Worker persistente OPCIONAL (sólo si hay REDIS_URL; en Vercel sin Redis no hace falta). Procesa:
  *  - webhook: eventos de Meta ya persistidos
  *  - media: descarga, transcripción y descripción de medios
  *  - conversation: motor IA (un proceso por conversación a la vez)
@@ -11,13 +11,14 @@ import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { db, closeDb } from "@/lib/db";
 import { redisConnectionOptions, closeRedis } from "@/lib/redis";
-import { QUEUES, queue, closeQueues, enqueueConversation, enqueueOutbound, enqueueWebhookEvent, enqueueMedia } from "@/queue/queues";
+import { QUEUES, queue, closeQueues } from "@/queue/queues";
+import { sweep } from "@/server/sweep";
+export { sweep };
 import { processWebhookEvent } from "@/server/webhook-intake";
-import { processConversation } from "@/server/conversation-processor";
+import { processConversation, giveUpConversation } from "@/server/conversation-processor";
 import { sendPending } from "@/server/outbound";
 import { processMedia } from "@/server/media-processor";
 import { RetryLater } from "@/server/errors";
-import { notify } from "@/server/notifications";
 import { executeDueRuns, scheduleAutomations } from "@/domain/automations/engine";
 import { syncTemplates, summarizeLongConversations } from "@/server/maintenance";
 import { runRetention } from "@/server/retention";
@@ -33,37 +34,6 @@ async function delayable<T>(job: Job, token: string | undefined, fn: () => Promi
     }
     throw e;
   }
-}
-
-export async function sweep(): Promise<Record<string, number>> {
-  const sql = db();
-  const out = { webhooks: 0, conversations: 0, stuckSending: 0, media: 0, outbound: 0 };
-  // Eventos persistidos pero nunca procesados (Redis caído, reinicio…)
-  for (const r of await sql`select id from webhook_events where processed_at is null and received_at < now() - interval '1 minute' and received_at > now() - interval '2 days' order by id limit 500`) {
-    await enqueueWebhookEvent(Number(r.id));
-    out.webhooks++;
-  }
-  // Conversaciones con mensajes sin procesar
-  for (const r of await sql`select distinct conversation_id from messages where direction = 'in' and processed_at is null and created_at < now() - interval '90 seconds' and created_at > now() - interval '2 days' limit 500`) {
-    await enqueueConversation(r.conversation_id, 0, { force: true });
-    out.conversations++;
-  }
-  // Medios pendientes
-  for (const r of await sql`select id from messages where direction = 'in' and media->>'status' = 'pending' and created_at < now() - interval '2 minutes' and created_at > now() - interval '1 day' limit 200`) {
-    await enqueueMedia(r.id);
-    out.media++;
-  }
-  // Envíos con estado incierto: no se reenvían (evita duplicados), se marcan para revisión
-  const stuck = await sql`update messages set status = 'failed', error = 'Estado incierto tras reinicio: revisar antes de reenviar'
-    where direction = 'out' and status = 'sending' and status_updated_at < now() - interval '5 minutes' returning org_id, conversation_id`;
-  out.stuckSending = stuck.length;
-  for (const s of stuck) await notify({ orgId: s.org_id, kind: "send_uncertain", priority: "high", title: "Mensaje con estado incierto", body: "Se interrumpió un envío. Revisa la conversación antes de reenviar.", conversationId: s.conversation_id, link: `/inbox/${s.conversation_id}` });
-  // Mensajes en cola huérfanos
-  for (const r of await sql`select distinct conversation_id from messages where direction = 'out' and status = 'queued' and created_at < now() - interval '1 minute' limit 500`) {
-    await enqueueOutbound(r.conversation_id);
-    out.outbound++;
-  }
-  return out;
 }
 
 export function startWorkers() {
@@ -110,9 +80,7 @@ export function startWorkers() {
       logger.error({ queue: w.name, jobId: job?.id, err: err.message, attempts: job?.attemptsMade }, "Job fallido");
       // Conversación agotó reintentos (IA caída): pasar a humano para no dejar al cliente sin respuesta
       if (w.name === QUEUES.conversation && job && job.attemptsMade >= (job.opts.attempts ?? 1)) {
-        const [c] = await db()`update conversations set mode = 'manual', priority = 'urgent', handoff_reason = 'ai_error', handoff_at = now(), ai_status = 'error'
-          where id = ${job.data.conversationId} and mode <> 'manual' returning org_id`;
-        if (c) await notify({ orgId: c.org_id, kind: "handoff", priority: "urgent", title: "La IA no está disponible", body: `No se pudo responder tras varios intentos: ${err.message}`, conversationId: job.data.conversationId, link: `/inbox/${job.data.conversationId}` });
+        await giveUpConversation(job.data.conversationId, err.message);
       }
     });
     w.on("error", (err) => logger.error({ err, queue: w.name }, "Error del worker"));
@@ -121,7 +89,7 @@ export function startWorkers() {
 }
 
 export async function registerSchedules() {
-  const q = queue(QUEUES.scheduler);
+  const q = await queue(QUEUES.scheduler);
   await q.upsertJobScheduler("sweep", { every: 60_000 }, { name: "sweep" });
   await q.upsertJobScheduler("automations", { every: 5 * 60_000 }, { name: "automations" });
   await q.upsertJobScheduler("summaries", { every: 15 * 60_000 }, { name: "summaries" });
@@ -130,6 +98,7 @@ export async function registerSchedules() {
 }
 
 async function main() {
+  if (!env().REDIS_URL) throw new Error("El worker necesita REDIS_URL. Sin Redis no hace falta worker: todo se procesa en Vercel.");
   process.env.SERVICE_NAME ??= "mueblebot-worker";
   const workers = startWorkers();
   await registerSchedules();

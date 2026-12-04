@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
+import { env, salesEnabled } from "@/lib/env";
 import { requirePage } from "@/server/auth";
 import { Badge, Field, Input, Page, Section, Table, Td, Th } from "@/components/ui";
 import { ActionForm, ConfirmSubmit, SubmitButton } from "@/components/ui/client";
@@ -62,7 +62,7 @@ export default async function IntegrationsPage() {
     <>
       <SettingsHeader active="/settings/integrations" />
       <Page className="max-w-5xl">
-        {PROVIDERS.map((p) => {
+        {PROVIDERS.filter((p) => p.id !== "stripe" || salesEnabled()).map((p) => {
           const c = creds.find((x) => x.provider === p.id);
           return (
             <Section key={p.id} title={p.name} description={p.use}>

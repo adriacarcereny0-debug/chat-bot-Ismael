@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { salesEnabled } from "@/lib/env";
 import { audit } from "@/server/audit";
 import { resetSandbox, simulateInbound } from "@/server/simulator";
 import { RetryLater } from "@/server/errors";
@@ -35,7 +36,7 @@ export async function simulatorReset(_: ActionState, _fd: FormData): Promise<Act
   });
 }
 
-/** Paso 8: salir del modo prueba. Exige lo mínimo para atender bien a un cliente real. */
+/** Último paso: salir del modo prueba. Exige lo mínimo para atender bien a un cliente real. */
 export async function activateAutoReplies(_: ActionState, _fd: FormData): Promise<ActionState> {
   return runAction("admin", async (ctx) => {
     const sql = db();
@@ -44,7 +45,7 @@ export async function activateAutoReplies(_: ActionState, _fd: FormData): Promis
         (select count(*)::int from products p where p.org_id = o.id and p.active) as products,
         (select count(*)::int from shipping_zones z where z.org_id = o.id) as zones
       from organizations o where o.id = ${ctx.orgId}`;
-    const missing = [r.wa ? null : "conectar WhatsApp", r.products ? null : "importar productos", r.zones ? null : "configurar el transporte"].filter(Boolean);
+    const missing = [r.wa ? null : "conectar WhatsApp", r.products ? null : "importar productos", r.zones || !salesEnabled() ? null : "configurar el transporte"].filter(Boolean);
     if (missing.length) throw new UserError(`Antes de activar falta: ${missing.join(", ")}.`);
     if (!r.ai_enabled) throw new UserError("La IA está detenida por la parada de emergencia. Reactívala en Ajustes → Seguridad comercial.");
     await sql`update organizations set test_mode = false, onboarding = onboarding || '{"activated": true}'::jsonb, updated_at = now() where id = ${ctx.orgId}`;

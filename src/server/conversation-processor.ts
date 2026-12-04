@@ -393,3 +393,10 @@ async function processLocked(conversationId: string): Promise<{ status: string }
   if (more.n > 0) await enqueueConversation(conversationId, 1000, { force: true });
   return { status: outcome.handoff ? `handoff:${outcome.handoff.reason}` : mode };
 }
+
+/** La IA no pudo responder tras agotar los reintentos: pasa a una persona para no dejar al cliente sin respuesta. */
+export async function giveUpConversation(conversationId: string, reason: string): Promise<void> {
+  const [c] = await db()`update conversations set mode = 'manual', priority = 'urgent', handoff_reason = 'ai_error', handoff_at = now(), ai_status = 'error'
+    where id = ${conversationId} and mode <> 'manual' returning org_id`;
+  if (c) await notify({ orgId: c.org_id, kind: "handoff", priority: "urgent", title: "La IA no está disponible", body: `No se pudo responder tras varios intentos: ${reason}`, conversationId, link: `/inbox/${conversationId}` });
+}

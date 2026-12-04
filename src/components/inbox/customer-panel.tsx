@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { salesEnabled } from "@/lib/env";
 import { ActionForm, SubmitButton } from "@/components/ui/client";
 import { Badge, Input, Select, Textarea } from "@/components/ui";
 import { addCustomerNote, updateCustomer } from "@/server/actions/inbox";
@@ -89,7 +90,7 @@ export function CustomerPanel({ d, currency }: { d: Detail; currency: string }) 
         </section>
       )}
 
-      {(d.orders.length > 0 || d.quotes.length > 0) && (
+      {salesEnabled() && (d.orders.length > 0 || d.quotes.length > 0) && (
         <section>
           <h3 className="text-[12px] font-semibold tracking-wide text-ink-3 uppercase">Pedidos y presupuestos</h3>
           <ul className="mt-2 grid gap-1 text-[12.5px]">

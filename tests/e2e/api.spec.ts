@@ -3,10 +3,10 @@ import { createHmac } from "node:crypto";
 import { E2E_VERIFY_TOKEN, E2E_WEBHOOK_SECRET } from "./env";
 
 test.describe("API pública", () => {
-  test("health informa de base de datos y Redis", async ({ request }) => {
+  test("health informa de la base de datos y del modo de cola", async ({ request }) => {
     const res = await request.get("/api/health");
     expect(res.status()).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, checks: { database: "ok", redis: "ok" } });
+    expect(await res.json()).toEqual({ ok: true, checks: { database: "ok", queue: "vercel" } });
   });
 
   test("verificación del webhook de Meta sólo con el token correcto", async ({ request }) => {
@@ -34,8 +34,16 @@ test.describe("API pública", () => {
     expect((await request.get("/api/v1/products", { headers: { authorization: "Bearer mb_falsa" } })).status()).toBe(401);
   });
 
-  test("el webhook de Stripe rechaza firmas no válidas", async ({ request }) => {
+  test("sin módulo de ventas no existen los pagos ni el webhook de Stripe", async ({ request }) => {
     const res = await request.post("/api/webhooks/stripe", { data: "{}", headers: { "stripe-signature": "t=1,v1=00" } });
-    expect([400, 503]).toContain(res.status());
+    expect(res.status()).toBe(404);
+  });
+
+  test("el cron exige el secreto de Vercel", async ({ request }) => {
+    expect((await request.get("/api/cron")).status()).toBe(401);
+    expect((await request.get("/api/cron", { headers: { authorization: "Bearer falso" } })).status()).toBe(401);
+    const ok = await request.get("/api/cron", { headers: { authorization: "Bearer e2e-cron-secret" } });
+    expect(ok.status()).toBe(200);
+    expect((await ok.json()).ok).toBe(true);
   });
 });

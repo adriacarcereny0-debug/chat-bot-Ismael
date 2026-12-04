@@ -12,7 +12,12 @@ const schema = z.object({
   APP_URL: z.string().url().default("http://localhost:3000"),
   DATABASE_URL: z.string().min(1),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
-  REDIS_URL: z.string().min(1).default("redis://localhost:6379"),
+  /** Opcional. Sin Redis todo se procesa dentro de Vercel (sin worker aparte). */
+  REDIS_URL: z.string().optional(),
+  /** Secreto con el que Vercel Cron llama a /api/cron. */
+  CRON_SECRET: z.string().optional(),
+  /** Ventas, pedidos, pagos (Stripe), entregas y automatizaciones. Desactivado: chatbot sencillo de atención. */
+  SALES_FEATURES: z.enum(["true", "false"]).default("false"),
   ENCRYPTION_KEY: z.string().min(1), // 32 bytes en base64
   /** Almacén privado de Vercel Blob (fotos, audios, documentos). Lo crea Vercel al conectar el almacén. */
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
@@ -67,4 +72,14 @@ export function requireEnv<K extends keyof Env>(key: K): NonNullable<Env[K]> {
   const v = env()[key];
   if (v === undefined || v === null || v === "") throw new Error(`Falta la variable de entorno ${String(key)}`);
   return v as NonNullable<Env[K]>;
+}
+
+/** Con Redis hay colas BullMQ y worker aparte; sin él todo se procesa en Vercel. */
+export function redisEnabled(): boolean {
+  return !!env().REDIS_URL;
+}
+
+/** Módulos de venta (presupuestos, pedidos, pagos, entregas, automatizaciones). */
+export function salesEnabled(): boolean {
+  return env().SALES_FEATURES === "true";
 }

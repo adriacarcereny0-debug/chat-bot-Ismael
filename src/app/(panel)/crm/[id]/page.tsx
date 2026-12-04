@@ -8,6 +8,7 @@ import { addCustomerNote, updateCustomer } from "@/server/actions/inbox";
 import { eraseCustomer, setConsent, unlockStage } from "@/server/actions/crm";
 import { STAGES } from "@/domain/crm/classifier";
 import { STAGE_LABEL, dateTime, formatMoney, relTime } from "@/lib/format";
+import { salesEnabled } from "@/lib/env";
 
 export const metadata = { title: "Cliente" };
 
@@ -78,7 +79,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
           {alerts.length > 0 && <p className="mt-1 text-[12.5px] text-ink-2">Espera reposición de: {alerts.map((a) => a.name).join(", ")}</p>}
         </Section>
 
-        <Section title="Pedidos y presupuestos">
+        {salesEnabled() && <Section title="Pedidos y presupuestos">
           {orders.length + quotes.length === 0 ? (
             <p className="text-[13px] text-ink-3">Sin pedidos ni presupuestos.</p>
           ) : (
@@ -94,7 +95,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
               </tbody>
             </Table>
           )}
-        </Section>
+        </Section>}
 
         <Section title="Notas internas">
           {agent && (

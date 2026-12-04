@@ -10,6 +10,7 @@ import { loadNegotiationSettings, offerMatches, priceLines, toNegotiationItems, 
 import { availableSlots } from "@/domain/logistics/service";
 import { searchKnowledge } from "@/domain/kb/service";
 import { createPaymentLink } from "@/payments/stripe";
+import { salesEnabled } from "@/lib/env";
 import type { HandoffReason } from "@/domain/handoff/detector";
 import type { ToolDef } from "./providers/types";
 import type { AiSettingsRow, OrgRow } from "./prompt";
@@ -260,8 +261,11 @@ export const TOOL_DEFS: Record<ToolName, ToolDef> = {
   },
 };
 
-export function toolsForMode(mode: "auto" | "copilot"): ToolDef[] {
-  return Object.values(TOOL_DEFS).filter((t) => mode === "auto" || t.name !== "create_order");
+/** Herramientas de venta: sólo con SALES_FEATURES=true. Sin ellas, el asistente informa y pasa a una persona. */
+export const SALES_TOOLS: ReadonlySet<string> = new Set(["calculate_shipping", "check_delivery_availability", "negotiate_price", "create_quote", "create_order", "get_order_status"]);
+
+export function toolsForMode(mode: "auto" | "copilot", sales = salesEnabled()): ToolDef[] {
+  return Object.values(TOOL_DEFS).filter((t) => (mode === "auto" || t.name !== "create_order") && (sales || !SALES_TOOLS.has(t.name)));
 }
 
 function json(v: unknown): string {
@@ -282,6 +286,7 @@ const toDelivery = (d: z.infer<typeof deliverySchema>): DeliveryInput => ({ post
 /** Ejecuta una herramienta con validación estricta. Nunca lanza: devuelve error legible. */
 export async function executeTool(name: string, rawInput: unknown, ctx: ToolContext): Promise<{ content: string; isError: boolean }> {
   if (!(name in schemas)) return { content: `Herramienta desconocida: ${name}`, isError: true };
+  if (!salesEnabled() && SALES_TOOLS.has(name)) return { content: "Esta tienda no gestiona ventas por el chat: pasa la consulta al equipo con request_human.", isError: true };
   if (ctx.mode === "copilot" && name === "create_order") return { content: "En modo copiloto el pedido lo registra el vendedor.", isError: true };
   const parsed = schemas[name as ToolName].safeParse(rawInput ?? {});
   if (!parsed.success) return { content: `Parámetros no válidos: ${parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ")}`, isError: true };

@@ -10,13 +10,18 @@ test.describe("Panel", () => {
       ["Bandeja", null],
       ["Catálogo", "Catálogo"],
       ["Asistente IA", "Asistente IA"],
-      ["Entregas", null],
+      ["Clientes", null],
       ["Ajustes", null],
     ] as const) {
       await page.getByRole("navigation").getByRole("link", { name: label, exact: false }).first().click();
       if (heading) await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
       await expect(page.locator("body")).not.toContainText("Application error");
     }
+    // Chatbot sencillo: sin ventas, entregas ni automatizaciones
+    const nav = page.getByRole("navigation");
+    for (const hidden of ["Ventas", "Entregas", "Automatizaciones"]) await expect(nav.getByRole("link", { name: hidden })).toHaveCount(0);
+    await page.goto("/sales");
+    await expect(page.getByRole("heading", { name: "Inicio" })).toBeVisible();
   });
 
   test("bandeja: traspaso a humano y borrador del copiloto", async ({ page }) => {

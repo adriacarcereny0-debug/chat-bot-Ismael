@@ -64,7 +64,7 @@ async function main() {
 
   // ── Redis ──
   await check("Redis", async () => {
-    if (!e.REDIS_URL) return out("Redis", "FALTA", "REDIS_URL");
+    if (!e.REDIS_URL) return out("Redis", "OK", "no se usa: los mensajes se procesan dentro de Vercel (sin worker)");
     const r = new IORedis(e.REDIS_URL, { maxRetriesPerRequest: 1, connectTimeout: 8000, lazyConnect: true });
     await r.connect();
     const pong = await r.ping();
@@ -144,6 +144,7 @@ async function main() {
 
   // ── Stripe ──
   await check("Stripe", async () => {
+    if (e.SALES_FEATURES !== "true") return out("Stripe", "OK", "no se usa: módulo de ventas desactivado (SALES_FEATURES=false)");
     if (!e.STRIPE_SECRET_KEY) return out("Stripe", "FALTA", "STRIPE_SECRET_KEY (o clave propia de cada empresa)");
     const s = new Stripe(e.STRIPE_SECRET_KEY, { maxNetworkRetries: 0, timeout: 15_000 });
     const b = await s.balance.retrieve();
