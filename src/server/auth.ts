@@ -3,8 +3,13 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { supabaseServer } from "@/lib/supabase/server";
-import { devBypassEmail } from "@/lib/supabase/config";
+import { readSession } from "@/server/session";
+
+/** Acceso de desarrollo sin contraseña. Nunca disponible en producción. */
+function devBypassEmail(): string | null {
+  if (process.env.NODE_ENV === "production") return null;
+  return process.env.DEV_AUTH_BYPASS_EMAIL || null;
+}
 
 export type Role = "owner" | "admin" | "manager" | "agent" | "viewer";
 const RANK: Record<Role, number> = { viewer: 0, agent: 1, manager: 2, admin: 3, owner: 4 };
@@ -35,21 +40,8 @@ export class AuthError extends Error {
 
 export const currentUser = cache(async (): Promise<SessionUser | null> => {
   const dev = devBypassEmail();
-  const sb = await supabaseServer();
-  if (sb) {
-    const { data } = await sb.auth.getUser();
-    if (data.user) {
-      const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
-      const { data: factors } = await sb.auth.mfa.listFactors();
-      return {
-        id: data.user.id,
-        email: data.user.email ?? "",
-        aal: (aal?.currentLevel as "aal1" | "aal2") ?? "aal1",
-        hasMfa: (factors?.totp ?? []).some((f) => f.status === "verified"),
-        dev: false,
-      };
-    }
-  }
+  const s = await readSession();
+  if (s) return { id: s.user_id, email: s.email, aal: s.aal, hasMfa: s.has_mfa, dev: false };
   if (dev) {
     const sql = db();
     let [u] = await sql`select id, email from auth.users where email = ${dev}`.catch(() => []);

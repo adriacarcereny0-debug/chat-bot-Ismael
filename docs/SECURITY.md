@@ -3,13 +3,18 @@
 ## Principios
 
 1. **El backend decide.** La IA propone; el servidor valida precios, descuentos, stock, pedidos y envíos con independencia de lo que el modelo diga.
-2. **Ningún secreto en el navegador ni en el repositorio.** Sólo llegan al cliente las variables `NEXT_PUBLIC_*` (URL y clave anónima de Supabase, ID de app de Meta y de configuración). `.env*` está en `.gitignore`.
+2. **Ningún secreto en el navegador ni en el repositorio.** Sólo llegan al cliente las variables `NEXT_PUBLIC_*` (ID de app de Meta y de configuración). `.env*` está en `.gitignore`.
 3. **Aislamiento por empresa** en dos capas: filtros por `org_id` en cada consulta del servidor y RLS en Postgres.
 
 ## Autenticación y autorización
 
-- **Supabase Auth**: contraseña o enlace mágico. La sesión se refresca en `src/proxy.ts`.
-- **2FA (TOTP)**: cualquier usuario puede activarla en *Ajustes → Seguridad*. Una empresa puede exigirla a todo su equipo (`require_2fa`). La superadministración exige siempre sesión `aal2`.
+- **Inicio de sesión propio** (`src/server/session.ts`):
+  - Contraseñas con scrypt (N=2¹⁵, sal aleatoria), mínimo 10 caracteres; comparación en tiempo constante y el mismo mensaje para «no existe» y «contraseña errónea».
+  - Bloqueo de 15 min tras 8 fallos por cuenta y límite de 30 intentos por IP cada 15 min.
+  - Sesión opaca: la cookie `mb_session` (httpOnly, Secure, SameSite=Lax, 30 días) lleva un token aleatorio de 256 bits; en la BD sólo se guarda su SHA-256. Cerrar sesión la borra.
+  - `src/proxy.ts` sólo comprueba que haya cookie; la sesión se valida contra la BD en cada página y acción.
+  - Sin correo: la recuperación de contraseña y el reinicio de 2FA los hace el administrador con `npm run admin:reset-password` / `admin:reset-2fa`, tras comprobar la identidad. El email no se verifica al registrarse (pendiente: proveedor de correo).
+- **2FA (TOTP)**: cualquier usuario puede activarla en *Ajustes → Seguridad*. El secreto se guarda cifrado (AES-256-GCM), un código no se acepta dos veces y desactivarla exige un código válido. Una empresa puede exigirla a todo su equipo (`require_2fa`). La superadministración exige siempre sesión `aal2`.
 - **Roles** `owner > admin > manager > agent > viewer`, comprobados en servidor en cada página (`requirePage`) y en cada acción o ruta (`requireAction`). Ejemplos:
   - `viewer`: sólo lectura.
   - `agent`: responde, cambia modo y asigna.
@@ -83,7 +88,7 @@ Fuera de producción (`APP_ENV` distinto de `production`), la aplicación rechaz
 | Supresión (art. 17) | *Clientes → ficha → Borrar datos*: borra los archivos de Storage, vacía mensajes, transcripciones, notas, direcciones y alertas, anonimiza el perfil y cancela automatizaciones. Los **pedidos y facturas se conservan** por obligación fiscal (en España, hasta 6 años según el Código de Comercio), sin datos de contacto en el perfil. |
 | Oposición a comunicaciones comerciales | «Baja», «stop» y equivalentes se detectan automáticamente. El consentimiento se guarda con origen y evidencia en `consents`. |
 | Retención | Días configurables por empresa (mínimo 30, por defecto 730). Una tarea diaria vacía el contenido de los mensajes antiguos, borra sus archivos y purga eventos de webhook procesados de más de 30 días. |
-| Encargados de tratamiento | Meta, Supabase, Vercel, Railway, Anthropic/OpenAI y Stripe. Firma sus DPA y elige regiones UE cuando exista la opción. Las transferencias internacionales (proveedores de IA) deben cubrirse con cláusulas contractuales tipo o el Marco de Privacidad de Datos UE-EE. UU. |
+| Encargados de tratamiento | Meta, Neon, Vercel, Railway, Anthropic/OpenAI y Stripe. Firma sus DPA y elige regiones UE cuando exista la opción. Las transferencias internacionales (proveedores de IA) deben cubrirse con cláusulas contractuales tipo o el Marco de Privacidad de Datos UE-EE. UU. |
 
 > Esta implementación facilita el cumplimiento pero no sustituye el análisis jurídico de cada tienda (registro de actividades, base legitimadora, evaluación de impacto si procede).
 

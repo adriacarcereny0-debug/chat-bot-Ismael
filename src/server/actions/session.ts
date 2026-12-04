@@ -2,7 +2,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { orgContext } from "@/server/auth";
-import { supabaseServer } from "@/lib/supabase/server";
+import { endSession } from "@/server/session";
 
 export async function switchOrg(fd: FormData) {
   const ctx = await orgContext();
@@ -14,8 +14,7 @@ export async function switchOrg(fd: FormData) {
 }
 
 export async function signOut() {
-  const sb = await supabaseServer();
-  await sb?.auth.signOut();
+  await endSession();
   (await cookies()).delete("mb_org");
   redirect("/login");
 }

@@ -11,7 +11,7 @@
 | **Guarda de datos posterior** | Aunque el modelo se equivoque, ningún importe o fecha que no venga de una herramienta llega al cliente. |
 | **Proveedor de IA intercambiable** | Interfaz neutral con Anthropic y OpenAI. Cada empresa elige proveedor, modelo y clave. |
 | **Multiempresa desde el primer día** | `org_id` + RLS en todas las tablas, roles por empresa y superadministración. Preparado para vender como SaaS. |
-| **Supabase** | Postgres con RLS, Auth con 2FA, Storage privado y Realtime para la bandeja en directo, gestionados y en región UE. |
+| **Neon + Vercel Blob + inicio de sesión propio** | Postgres gestionado con RLS (Neon, Fráncfort) conectado desde Vercel; archivos privados con URL firmadas (Blob); cuentas, sesiones y 2FA dentro de la app, sin depender de otro servicio. |
 
 ## Flujo comercial (14 fases) → implementación
 
@@ -105,8 +105,9 @@ Otros costes de IA:
 | Servicio | Plan | Coste aproximado/mes |
 | --- | --- | --- |
 | Vercel | Pro | 20 $ por miembro |
-| Supabase | Pro (+ cómputo y PITR si se contrata) | desde 25 $ |
+| Neon | Gratis en staging; Launch en producción (según uso) | 0–20 $ |
+| Vercel Blob | Incluido en Pro hasta su cuota; después por GB | 0–5 $ |
 | Railway | Worker + Redis | 10–30 $ según uso |
-| **Total** | | **≈ 55–100 $** + IA + plantillas |
+| **Total** | | **≈ 30–75 $** + IA + plantillas |
 
 La infraestructura se comparte entre todas las empresas en modo SaaS, así que el coste por tienda baja con cada cliente nuevo. El coste variable dominante es la IA.

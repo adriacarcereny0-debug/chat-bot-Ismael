@@ -14,7 +14,7 @@ import IORedis from "ioredis";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import Stripe from "stripe";
-import { createClient } from "@supabase/supabase-js";
+import { list } from "@vercel/blob";
 import { decrypt } from "@/lib/crypto";
 import { DEFAULT_MODELS } from "@/ai/routing";
 
@@ -53,7 +53,7 @@ async function main() {
     if (!e.DATABASE_URL) return out("Base de datos", "FALTA", "DATABASE_URL");
     sql = postgres(e.DATABASE_URL, { max: 1, connect_timeout: 10, onnotice: () => {} });
     const [v] = await sql`select current_setting('server_version') as v`;
-    const files = readdirSync(path.join(process.cwd(), "supabase/migrations")).filter((f) => f.endsWith(".sql"));
+    const files = readdirSync(path.join(process.cwd(), "db/migrations")).filter((f) => f.endsWith(".sql"));
     const applied = (await sql`select name from public._migrations`.catch(() => [])).map((r) => r.name as string);
     const missing = files.filter((f) => !applied.includes(f));
     if (missing.length) out("Base de datos", "ERROR", `Postgres ${v.v}; faltan migraciones: ${missing.join(", ")} (npm run db:migrate)`);
@@ -74,17 +74,20 @@ async function main() {
     if (policy && policy !== "noeviction") out("Redis", "AVISO", "BullMQ necesita maxmemory-policy=noeviction para no perder trabajos");
   });
 
-  // ── Supabase (auth y storage) ──
-  await check("Supabase", async () => {
-    if (!e.NEXT_PUBLIC_SUPABASE_URL || !e.NEXT_PUBLIC_SUPABASE_ANON_KEY || !e.SUPABASE_SERVICE_ROLE_KEY) return out("Supabase", "FALTA", "NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY y SUPABASE_SERVICE_ROLE_KEY");
-    const h = await fetch(`${e.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/health`, { headers: { apikey: e.NEXT_PUBLIC_SUPABASE_ANON_KEY } });
-    if (!h.ok) return out("Supabase", "ERROR", `auth respondió ${h.status}`);
-    const sb = createClient(e.NEXT_PUBLIC_SUPABASE_URL, e.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
-    const { data, error } = await sb.storage.listBuckets();
-    if (error) return out("Supabase", "ERROR", `storage: ${error.message}`);
-    const need = ["product-media", "chat-media", "kb-files", "exports"];
-    const missing = need.filter((b) => !data.some((x) => x.name === b));
-    out("Supabase", missing.length ? "ERROR" : "OK", missing.length ? `faltan buckets: ${missing.join(", ")} (los crea la migración de storage)` : "auth y storage operativos");
+  // ── Usuarios (auth propia) ──
+  await check("Usuarios", async () => {
+    if (!sql) return;
+    const [u] = await (sql as postgres.Sql)`select count(*)::int as n, count(*) filter (where totp_enabled_at is not null)::int as mfa from auth.users`;
+    const [pa] = await (sql as postgres.Sql)`select count(*)::int as n from public.platform_admins`;
+    out("Usuarios", "OK", `${u.n} usuarios (${u.mfa} con 2FA); ${pa.n} administradores de plataforma`);
+    if (!pa.n) out("Usuarios", "AVISO", "no hay administrador de plataforma: crea tu cuenta y ejecuta npm run admin:grant -- tu@email");
+  });
+
+  // ── Almacenamiento (Vercel Blob) ──
+  await check("Vercel Blob", async () => {
+    if (!e.BLOB_READ_WRITE_TOKEN) return out("Vercel Blob", "FALTA", "BLOB_READ_WRITE_TOKEN (Vercel → Storage → Blob → Connect Project)");
+    const r = await list({ limit: 1, token: e.BLOB_READ_WRITE_TOKEN });
+    out("Vercel Blob", "OK", `almacén accesible${r.blobs.length ? "" : " (vacío)"}`);
   });
 
   // ── Anthropic ──

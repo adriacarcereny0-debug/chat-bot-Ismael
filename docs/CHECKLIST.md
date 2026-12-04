@@ -7,7 +7,7 @@ Estados:
 - **Pendiente**: aún no hecho.
 - **Acción tuya**: requiere tus cuentas, claves o decisiones.
 
-> A fecha de esta entrega **ninguna integración externa se ha probado con servicios reales**: este entorno de desarrollo no tiene credenciales de Meta, Anthropic, OpenAI, Stripe ni proyectos de Supabase/Vercel/Railway para este producto. No marques nada como «probado» hasta completar el plan de [STAGING.md §8](STAGING.md#8-plan-de-validación-con-servicios-reales).
+> A fecha de esta entrega **ninguna integración externa se ha probado con servicios reales**: este entorno de desarrollo no tiene credenciales de Meta, Anthropic, OpenAI, Stripe ni bases de datos Neon, almacén Blob o proyecto Railway para este producto. No marques nada como «probado» hasta completar el plan de [STAGING.md §8](STAGING.md#8-plan-de-validación-con-servicios-reales).
 
 ## 1. Funcionalidades implementadas
 
@@ -76,11 +76,13 @@ Estados:
 | WhatsApp Cloud API (recibir/enviar/medios/plantillas) | ☐ pendiente de credenciales |
 | Coexistencia | ☐ pendiente (requiere número de la app Business y verificación de empresa) |
 | Embedded Signup | ☐ pendiente (requiere configuración de Meta y, para terceros, Tech Provider) |
-| Supabase (Auth, Storage, Realtime, RLS con usuarios reales) | ☐ pendiente de proyecto |
+| Inicio de sesión propio y 2FA | ☑ probado en local con navegador real (alta, error de contraseña, bloqueo, 2FA con app, entrada con código); ☐ pendiente en staging |
+| Neon (base de datos) | ☐ pendiente: crear la base desde Vercel → Storage |
+| Vercel Blob (archivos) | ☐ pendiente: crear el almacén desde Vercel → Storage |
 | Anthropic | ☐ pendiente de clave |
 | OpenAI (audio y embeddings) | ☐ pendiente de clave |
 | Stripe (pago de prueba y webhook) | ☐ pendiente de clave de pruebas |
-| Vercel | ◐ proyecto `mueblebot-staging` creado y compilando en Vercel (https://mueblebot-staging-adriaprojects.vercel.app); faltan las variables de BD, Redis, Supabase, Meta y Stripe |
+| Vercel | ◐ proyecto `mueblebot-staging` creado y compilando en Vercel (https://mueblebot-staging-adriaprojects.vercel.app); faltan Neon, Blob, Redis, Meta y Stripe |
 | Railway (worker + Redis) | ☐ pendiente de proyecto |
 | PostgreSQL 16 + Redis 7 locales | ☑ probados (pruebas de integración y e2e) |
 
@@ -97,12 +99,9 @@ Estados:
 
 Sigue [STAGING.md](STAGING.md) paso a paso. Resumen:
 
-1. **Supabase**:
-   - crear el proyecto `mueblebot-staging` (región UE);
-   - copiar las cadenas de conexión y las claves a Vercel y Railway;
-   - ejecutar las migraciones.
+1. **Neon y Blob** (Vercel → `mueblebot-staging` → Storage): crear la base Neon (Fráncfort) y el almacén Blob privado (fra1) y conectarlos al proyecto. Después Claude aplica las migraciones.
 2. **Railway**: crear el proyecto con Redis y el worker desde este repositorio, y pegar las variables.
-3. **Vercel**: el proyecto `mueblebot-staging` ya está creado, con `APP_ENV`, `APP_URL`, `ENCRYPTION_KEY`, `META_WEBHOOK_VERIFY_TOKEN` y la configuración básica. Falta pegar las variables de Supabase, Redis, Meta y Stripe y pulsar *Redeploy*.
+3. **Vercel**: el proyecto `mueblebot-staging` ya está creado, con `APP_ENV`, `APP_URL`, `ENCRYPTION_KEY`, `META_WEBHOOK_VERIFY_TOKEN` y la configuración básica. Falta añadir Redis y Meta y pulsar *Redeploy*.
 4. **Meta**:
    - crear la app de desarrollo;
    - añadir tu móvil como destinatario de prueba;

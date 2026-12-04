@@ -11,7 +11,7 @@ Asistente comercial con IA para tiendas de muebles sobre la **API oficial de Wha
 ## Requisitos
 
 - Node.js 22+
-- PostgreSQL 15+ (Supabase en producción)
+- PostgreSQL 15+ (Neon en staging y producción)
 - Redis 6.2+ (BullMQ)
 
 ## Puesta en marcha local
@@ -24,10 +24,10 @@ npm install
 cp .env.example .env.local
 ```
 
-Rellena al menos `DATABASE_URL`, `REDIS_URL` y `ENCRYPTION_KEY` (`openssl rand -base64 32`). Sin Supabase, añade `DEV_AUTH_BYPASS_EMAIL=tu@email.local` para entrar con un acceso de desarrollo (bloqueado en producción).
+Rellena al menos `DATABASE_URL`, `REDIS_URL` y `ENCRYPTION_KEY` (`openssl rand -base64 32`). Para no tener que registrarte en local puedes añadir `DEV_AUTH_BYPASS_EMAIL=tu@email.local` (acceso de desarrollo, bloqueado en producción); si no, crea una cuenta en `/signup`.
 
 ```bash
-LOCAL_AUTH_STUB=1 npm run db:migrate
+npm run db:migrate
 ```
 
 ```bash
@@ -44,7 +44,7 @@ npm run worker:dev
 
 El panel queda en http://localhost:3000. El worker procesa webhooks, IA, medios, envíos y tareas programadas: sin él los mensajes se reciben pero no se contestan.
 
-`LOCAL_AUTH_STUB=1` crea un esquema `auth` mínimo para PostgreSQL sin Supabase. **No lo uses contra Supabase.** Los datos de `db:seed-demo` son de demostración y el script se niega a ejecutarse con `NODE_ENV=production`.
+Las migraciones crean también el esquema `auth` (usuarios, sesiones y 2FA de la propia app). Los datos de `db:seed-demo` son de demostración y el script se niega a ejecutarse con `NODE_ENV=production`.
 
 ## Pruebas
 
@@ -76,10 +76,10 @@ Variables opcionales: `TEST_ADMIN_DATABASE_URL` (por defecto `postgres://postgre
 | [docs/PLAN.md](docs/PLAN.md) | Plan técnico, decisiones y análisis de costes |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Arquitectura, flujo de mensajes, modelo de datos y módulos |
 | [docs/WHATSAPP_SETUP.md](docs/WHATSAPP_SETUP.md) | App de Meta, Embedded Signup, webhooks, coexistencia y plantillas |
-| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Despliegue en Vercel + Railway + Supabase |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Despliegue en Vercel (+ Neon y Blob) + Railway |
 | [docs/SECURITY.md](docs/SECURITY.md) | Seguridad, RGPD y retención |
 | [docs/OPERATIONS.md](docs/OPERATIONS.md) | Copias de seguridad, restauración, monitorización y resolución de incidencias |
-| [docs/STAGING.md](docs/STAGING.md) | **Staging paso a paso** (Supabase, Railway, Vercel, Meta, Stripe, IA) y plan de validación real |
+| [docs/STAGING.md](docs/STAGING.md) | **Staging paso a paso** (Neon, Blob, Railway, Vercel, Meta, Stripe, IA) y plan de validación real |
 | [docs/CHECKLIST.md](docs/CHECKLIST.md) | **Lista de entrega**: implementado · probado con servicios reales · pendiente · acciones tuyas |
 | [docs/PENDING.md](docs/PENDING.md) | **Lo que queda por validar con credenciales y permisos externos** |
 
@@ -95,7 +95,7 @@ src/
   whatsapp/       Cliente Graph API, parser de webhooks, ventana de 24 h
   payments/       Stripe
   queue/ worker/  Colas BullMQ y worker persistente
-supabase/migrations/   Esquema, RLS, funciones
+db/migrations/         Esquema, RLS, funciones, auth
 tests/                 unit, integration, e2e
 deploy/                Dockerfile del worker
 ```

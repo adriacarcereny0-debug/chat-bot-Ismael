@@ -4,35 +4,35 @@
 
 | Qué | Cómo | Responsable |
 | --- | --- | --- |
-| Base de datos | Copias diarias automáticas de Supabase. En planes con **PITR**, recuperación a cualquier instante de la ventana contratada. | Supabase |
+| Base de datos | Neon guarda el historial y permite restaurar a cualquier instante dentro de la ventana del plan (6 h en el gratuito; más en los de pago). | Neon |
 | Copia lógica adicional (recomendada) | `pg_dump` diario a un almacenamiento externo cifrado (otra cuenta o proveedor), con retención de 30 días. | Plataforma |
-| Storage (fotos, audios, documentos) | No lo cubren las copias de la base de datos. Replica los buckets con la API S3 de Supabase Storage (p. ej. `rclone sync`) a un bucket externo. | Plataforma |
+| Archivos (fotos, audios, documentos) | No los cubren las copias de la base de datos. Cópialos periódicamente desde Vercel Blob (`list` + `get` del SDK `@vercel/blob`) a un almacenamiento externo. | Plataforma |
 | Redis | No requiere copia: el estado de verdad está en Postgres y el barrido reconstruye las colas. | — |
 | Secretos | `ENCRYPTION_KEY` y las variables de entorno guardadas en el gestor de secretos del equipo. **Sin `ENCRYPTION_KEY` no se pueden descifrar las credenciales guardadas.** | Plataforma |
 
 Ejemplo de copia lógica (desde un runner con acceso a la conexión directa):
 
 ```bash
-pg_dump "$DATABASE_URL" --format=custom --no-owner --no-privileges --schema=public --file="mueblebot-$(date +%F).dump"
+pg_dump "$DATABASE_URL" --format=custom --no-owner --no-privileges --schema=public --schema=auth --file="mueblebot-$(date +%F).dump"
 ```
 
 ## Restauración
 
 ### A. Error humano reciente (borrado o actualización masiva)
 
-1. Si hay PITR: *Supabase → Database → Backups → Point in time* y restaura **a un proyecto nuevo** al instante anterior al error.
+1. En Neon: *Branches → Create branch* desde un instante anterior al error (o *Restore*) y conéctate a esa rama nueva.
 2. Extrae sólo las filas afectadas (`pg_dump --table=… --data-only` o consultas) y reinsértalas en producción.
 3. Registra la intervención en el registro de auditoría con una nota.
 
 ### B. Pérdida total del proyecto
 
-1. Crea un proyecto Supabase nuevo y ejecuta `npm run db:migrate`.
+1. Crea una base Neon nueva (Vercel → Storage) y ejecuta `npm run db:migrate`.
 2. Restaura la última copia:
    ```bash
    pg_restore --dbname="$NEW_DATABASE_URL" --data-only --disable-triggers --no-owner mueblebot-AAAA-MM-DD.dump
    ```
-3. Restaura los buckets de Storage desde la réplica externa.
-4. Actualiza `DATABASE_URL`, las claves de Supabase y la URL de Auth en Vercel y Railway. Mantén **la misma** `ENCRYPTION_KEY`.
+3. Restaura los archivos en Vercel Blob desde la copia externa.
+4. Actualiza `DATABASE_URL` (y `BLOB_READ_WRITE_TOKEN` si cambia el almacén) en Vercel y Railway. Mantén **la misma** `ENCRYPTION_KEY`.
 5. Los usuarios de `auth.users` viven en el esquema `auth`: inclúyelo en la copia (`--schema=auth`) o pide a los usuarios que restablezcan la contraseña.
 6. Comprueba `/api/health` y envía un mensaje de prueba.
 
@@ -70,7 +70,7 @@ Prueba la restauración al menos una vez por trimestre en un proyecto aparte.
 
 ## Mantenimiento
 
-- **Migraciones**: añade un archivo nuevo en `supabase/migrations` (nunca modifiques uno aplicado) y ejecuta `npm run db:migrate` antes de desplegar el código que lo use.
+- **Migraciones**: añade un archivo nuevo en `db/migrations` (nunca modifiques uno aplicado) y ejecuta `npm run db:migrate` antes de desplegar el código que lo use.
 - **Versión de Graph API**: `META_GRAPH_VERSION`. Meta retira versiones unos dos años después de publicarlas: revisa el registro de cambios y actualiza con pruebas.
 - **Tarifas**: los precios por token están en `src/server/usage.ts` y las tarifas de WhatsApp por empresa en `/admin`. Revísalos cuando cambien las tarifas de los proveedores.
 - **Dependencias**: `npm audit` y actualizaciones mensuales con la batería de pruebas completa.

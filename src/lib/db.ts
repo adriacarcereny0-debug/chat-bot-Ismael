@@ -2,7 +2,7 @@ import postgres from "postgres";
 import { env } from "./env";
 
 /**
- * Conexión directa a PostgreSQL (Supabase) para el backend.
+ * Conexión a PostgreSQL (Neon) para el backend.
  * IMPORTANTE: todas las consultas de negocio deben filtrar por org_id.
  */
 type Sql = postgres.Sql<Record<string, never>>;
@@ -15,7 +15,7 @@ export function db(): Sql {
       max: e.DATABASE_POOL_MAX,
       idle_timeout: 30,
       connect_timeout: 15,
-      prepare: !e.DATABASE_URL.includes("pooler.supabase.com:6543"), // PgBouncer en modo transacción
+      prepare: !/-pooler\./.test(e.DATABASE_URL), // Pooler de Neon (PgBouncer en modo transacción)
       onnotice: () => {},
       transform: { undefined: null },
     }) as Sql;

@@ -14,7 +14,7 @@ Todo lo siguiente está **implementado** y cubierto por pruebas con servicios si
 | 4 | Webhook (`META_WEBHOOK_VERIFY_TOKEN`, firma con `META_APP_SECRET`) | URL pública con HTTPS | Botón *Verificar y guardar* en Meta; enviar un WhatsApp y verlo en la bandeja |
 | 5 | **Coexistencia** (ecos, sincronización de historial y contactos) | Número activo en la app WhatsApp Business del móvil y configuración con alta de números de la app | Conectar con la opción de coexistencia; responder desde el móvil y comprobar que la conversación pasa a manual |
 | 6 | Registro del número con PIN (sin coexistencia) | Número nuevo o migrado | El número aparece como *Connected* en WhatsApp Manager |
-| 7 | Envío de medios (fotos y vídeos del catálogo por URL firmada) | Supabase Storage público por HTTPS accesible para Meta | Pedir a la IA «mándame fotos» de un producto con imágenes |
+| 7 | Envío de medios (fotos y vídeos del catálogo por URL firmada) | Vercel Blob con URL firmada accesible para Meta | Pedir a la IA «mándame fotos» de un producto con imágenes |
 | 8 | Descarga de medios entrantes, transcripción e imagen | Token real + `OPENAI_API_KEY` (transcripción) + clave de un modelo con visión | Enviar una nota de voz y una foto: transcripción y descripción visibles en la bandeja |
 | 9 | **Plantillas**: sincronización, estados y envío fuera de ventana | Plantillas creadas y **aprobadas** por Meta | *Sincronizar plantillas*; enviar una plantilla desde una conversación con la ventana cerrada |
 | 10 | Calidad, límite de mensajería y cambios de cuenta (`account_update`) | Cuenta real con historial | *Comprobar estado* en *Ajustes → WhatsApp* |
@@ -40,16 +40,17 @@ Todo lo siguiente está **implementado** y cubierto por pruebas con servicios si
 | 18 | Webhook de Stripe | Endpoint `…/api/webhooks/stripe/{org}` (o el de plataforma) con su secreto de firma | Tras el pago de prueba, el pedido pasa a *Pagado*, se emite la factura y el cliente recibe la confirmación por WhatsApp |
 | 19 | Métodos de pago locales | Activarlos en el panel de Stripe | El Checkout muestra los métodos activados en la cuenta |
 
-## Supabase
+## Base de datos, archivos e inicio de sesión
 
 | # | Qué | Qué hace falta | Cómo validarlo |
 | --- | --- | --- | --- |
-| 20 | Migraciones sobre Supabase real | Proyecto creado | `npm run db:migrate` sin errores. Las pruebas usan PostgreSQL con un esquema `auth` simulado. |
-| 21 | Auth: registro, enlace mágico, recuperación y correos | SMTP y URLs de redirección | Registrar un usuario, cerrar sesión y entrar por enlace mágico |
-| 22 | **2FA TOTP** | MFA activado en Supabase | Activar 2FA en *Ajustes → Seguridad* y volver a entrar con el código |
-| 23 | Storage (buckets privados y URL firmadas) | `SUPABASE_SERVICE_ROLE_KEY` | Subir fotos de producto y documentos a la base de conocimiento |
-| 24 | Realtime (bandeja en directo y avisos) | Publicación `supabase_realtime` (la crea la migración) | Con dos navegadores abiertos, un mensaje entrante aparece sin recargar |
-| 25 | Políticas RLS con usuarios reales | Usuarios de distintas empresas | Con la clave anónima, un usuario no puede leer filas de otra empresa |
+| 20 | Migraciones sobre Neon real | Base Neon conectada en Vercel | `npm run db:migrate` sin errores y `npm run verify` en OK |
+| 21 | Inicio de sesión propio (alta, entrada, bloqueo, cierre) | Nada externo | Probado en local con navegador real. En staging: registrarse, salir y volver a entrar |
+| 22 | **2FA TOTP** | Nada externo | Probado en local con navegador real. En staging: activarla con el móvil y volver a entrar con el código |
+| 22b | Verificación del email y recuperación de contraseña por correo | Proveedor de correo (p. ej. Resend) y su clave | Hoy no existen: el administrador restablece con `npm run admin:reset-password` |
+| 23 | Archivos privados y URL firmadas (Vercel Blob) | `BLOB_READ_WRITE_TOKEN` | Subir fotos de producto y documentos; que Meta descargue una foto enviada |
+| 24 | Bandeja «en directo» | Nada | Se actualiza sola cada 5 s y al volver a la pestaña (sondeo, sin servicio de tiempo real) |
+| 25 | Políticas RLS | — | Probadas como rol `authenticated` en las pruebas; la app se conecta como propietaria y filtra por empresa en cada consulta |
 
 ## Despliegue
 

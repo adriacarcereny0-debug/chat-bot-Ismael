@@ -29,7 +29,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
           <div className="mb-6"><Notice tone="warn" title="Verificación en dos pasos obligatoria">Tu empresa (o la plataforma) exige 2FA. Configúrala para continuar.</Notice></div>
         )}
         <Section title="Verificación en dos pasos" description="Código temporal con una app de autenticación (Google Authenticator, 1Password, Authy…).">
-          <MfaEnroll required={sp.enroll === "required" || ctx.org.require_2fa} />
+          <MfaEnroll required={(sp.enroll === "required" || ctx.org.require_2fa) && !user?.hasMfa} enabled={!!user?.hasMfa && !user?.dev} />
         </Section>
         {admin && (
           <Section title="Registro de auditoría" description="Acciones sensibles del equipo, la IA, la API y los webhooks: precios, descuentos, cobros, credenciales, permisos y datos personales.">

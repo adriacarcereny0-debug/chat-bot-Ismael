@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "regions": ["cdg1"],
+  "regions": ["fra1"],
   "functions": {
     "src/app/api/webhooks/**/route.ts": { "maxDuration": 15 },
     "src/app/api/export/**/route.ts": { "maxDuration": 60 }

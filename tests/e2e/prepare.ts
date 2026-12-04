@@ -13,7 +13,7 @@ const admin = postgres(adminUrl, { max: 1, onnotice: () => {} });
 await admin.unsafe("drop database if exists mb_e2e with (force)");
 await admin.unsafe("create database mb_e2e");
 await admin.end();
-await migrate(E2E_DATABASE_URL, { authStub: true });
+await migrate(E2E_DATABASE_URL, {});
 execFileSync("npx", ["tsx", "scripts/seed-demo.ts"], { env: { ...process.env, ...E2E_ENV }, stdio: "inherit" });
 const r = new IORedis(E2E_ENV.REDIS_URL);
 await r.flushdb();

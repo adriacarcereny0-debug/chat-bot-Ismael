@@ -3,7 +3,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db, type Tx } from "@/lib/db";
-import { uploadObject, removeObjects, supabaseAdmin } from "@/lib/storage";
+import { uploadObject, removeObjects, storageConfigured } from "@/lib/storage";
 import { slugify } from "@/lib/text";
 import { audit } from "@/server/audit";
 import { importProducts, parseFile } from "@/domain/catalog/import";
@@ -191,7 +191,7 @@ export async function addProductMedia(_: ActionState, fd: FormData): Promise<Act
     }
     if (files.length) {
       // Bucket privado: el envío a WhatsApp usa URLs firmadas temporales
-      if (!supabaseAdmin()) throw new UserError("El almacenamiento de archivos (Supabase Storage) no está configurado. Usa una URL pública mientras tanto.");
+      if (!storageConfigured()) throw new UserError("El almacenamiento de archivos (Vercel Blob) no está configurado. Usa una URL pública mientras tanto.");
       for (const f of files.slice(0, 10)) {
         if (f.size > MEDIA_MAX) throw new UserError(`${f.name} supera 16 MB.`);
         const mime = f.type || "application/octet-stream";

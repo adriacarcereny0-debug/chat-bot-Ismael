@@ -14,9 +14,8 @@ const schema = z.object({
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
   REDIS_URL: z.string().min(1).default("redis://localhost:6379"),
   ENCRYPTION_KEY: z.string().min(1), // 32 bytes en base64
-  NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().optional(),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  /** Almacén privado de Vercel Blob (fotos, audios, documentos). Lo crea Vercel al conectar el almacén. */
+  BLOB_READ_WRITE_TOKEN: z.string().optional(),
   META_APP_ID: z.string().optional(),
   META_APP_SECRET: z.string().optional(),
   META_WEBHOOK_VERIFY_TOKEN: z.string().optional(),

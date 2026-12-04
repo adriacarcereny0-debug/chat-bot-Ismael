@@ -11,20 +11,20 @@
                                                  │     persiste   │ encola
                                                  │                ▼
                  ┌──────────────┐          ┌─────┴────────────────────────────┐
-                 │ Supabase     │◀────────▶│ Worker BullMQ (Railway)          │
+                 │ Neon         │◀────────▶│ Worker BullMQ (Railway)          │
                  │ Postgres+RLS │          │ webhook · media · conversation   │
-                 │ Auth·Storage │          │ outbound · scheduler             │
-                 │ Realtime     │          └─────┬───────────────┬────────────┘
+                 │ + auth propio│          │ outbound · scheduler             │
+                 │ Vercel Blob  │          └─────┬───────────────┬────────────┘
                  └──────────────┘                │               │
                         ▲                  ┌─────▼─────┐   ┌─────▼──────┐
-                        │ realtime         │ Anthropic │   │ Stripe     │
+                        │ sondeo 5 s       │ Anthropic │   │ Stripe     │
                      Panel (navegador)     │ / OpenAI  │   │            │
                                            └───────────┘   └────────────┘
 ```
 
 - **Web (Next.js 16, App Router)**: panel, autenticación, acciones de servidor, API pública de catálogo y webhooks. Las rutas de webhook sólo verifican, persisten y encolan: responden en milisegundos.
 - **Worker** (`src/worker/index.ts`): proceso persistente con cinco colas.
-- **Postgres (Supabase)**: fuente de verdad. Todas las tablas de negocio llevan `org_id` y RLS.
+- **Postgres (Neon)**: fuente de verdad, incluido el esquema `auth` (usuarios, sesiones, 2FA). Archivos en **Vercel Blob** privado. Todas las tablas de negocio llevan `org_id` y RLS.
 - **Redis**: colas, rate limiting, locks y antirrebote.
 
 ## Recorrido de un mensaje
@@ -63,11 +63,11 @@
 | IA | `ai_settings`, `negotiation_settings`, `kb_documents`, `kb_chunks` |
 | Operación | `automations`, `automation_runs`, `notifications`, `audit_logs`, `usage_events` |
 
-Migraciones: `supabase/migrations/*.sql` (núcleo, seguridad/RLS/Storage/Realtime, funciones, extras). Se aplican con `npm run db:migrate` y quedan registradas en `public._migrations`.
+Migraciones: `db/migrations/*.sql` (núcleo, seguridad/RLS, funciones, extras, auth). Se aplican con `npm run db:migrate` y quedan registradas en `public._migrations`.
 
 ## Multiempresa
 
-- Cada fila de negocio lleva `org_id`. Las consultas del servidor filtran siempre por la empresa de la sesión, y además RLS (`is_org_member`, `has_org_role`) protege el acceso directo con la clave anónima de Supabase (Realtime y Storage).
+- Cada fila de negocio lleva `org_id`. Las consultas del servidor filtran siempre por la empresa de la sesión, y además RLS (`is_org_member`, `has_org_role`) añade una segunda barrera en la propia base de datos (probada con el rol `authenticated`).
 - Roles: `owner > admin > manager > agent > viewer`. Se comprueban en servidor en cada página (`requirePage`) y acción (`requireAction`). La interfaz sólo oculta lo que el servidor ya impide.
 - Superadministración (`/admin`): estado de las empresas, colas, salud y tarifas de WhatsApp por empresa. Requiere `platform_admins` y 2FA.
 - Facturación SaaS: tablas `plans` y `subscriptions` preparadas. El cobro a las empresas no está implementado (no era prioritario).

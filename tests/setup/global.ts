@@ -10,5 +10,5 @@ export default async function setup() {
   await admin.unsafe(`create database ${TEST_DB}`);
   await admin.end();
   const url = ADMIN_URL.replace(/\/[^/]*$/, `/${TEST_DB}`);
-  await migrate(url, { authStub: true });
+  await migrate(url, {});
 }

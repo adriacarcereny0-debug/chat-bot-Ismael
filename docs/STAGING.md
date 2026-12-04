@@ -1,6 +1,6 @@
 # Staging: entorno de pruebas real, separado de producción
 
-Staging es una copia completa del sistema con **sus propios** recursos: otro proyecto de Supabase, otro Redis, otro proyecto de Vercel, otro servicio en Railway, otra app de Meta (en modo desarrollo) y Stripe en **modo de pruebas**. Nada de staging puede escribir en producción ni cobrar de verdad:
+Staging es una copia completa del sistema con **sus propios** recursos: otra base de datos Neon, otro almacén de archivos (Vercel Blob), otro Redis, otro proyecto de Vercel, otro servicio en Railway, otra app de Meta (en modo desarrollo) y Stripe en **modo de pruebas**. Nada de staging puede escribir en producción ni cobrar de verdad:
 
 - `APP_ENV=staging` hace que la aplicación **se niegue a arrancar** con una clave real de Stripe (`sk_live_…`) y bloquea también las claves reales que guarde una empresa.
 - El panel muestra una franja amarilla «STAGING» en todas las páginas.
@@ -30,24 +30,28 @@ Tiempo estimado: 2–3 horas la primera vez (sin contar la verificación de empr
 
 2. Crea `.env.staging` copiando `.env.example` y pon `APP_ENV=staging` y `NODE_ENV=production`. Ese archivo sólo se usa para las migraciones y para `verify` desde tu máquina.
 
-## 1. Supabase (proyecto `mueblebot-staging`)
+## 1. Base de datos (Neon) y archivos (Vercel Blob), desde Vercel
 
-1. Entra en <https://supabase.com/dashboard> → **New project**.
-   - *Name*: `mueblebot-staging` · *Region*: **West EU (Paris)** o la misma región UE que vayas a usar en producción.
-   - *Database password*: genera una y guárdala.
-2. Cuando termine de crearse: botón **Connect** (arriba) → pestaña **Connection string**:
-   - **Direct connection** (puerto 5432) → `DATABASE_URL` del worker y de las migraciones.
-   - **Transaction pooler** (puerto 6543) → `DATABASE_URL` de Vercel.
-3. **Project Settings → API Keys**: copia la *Project URL* (`NEXT_PUBLIC_SUPABASE_URL`), la clave `anon`/publishable (`NEXT_PUBLIC_SUPABASE_ANON_KEY`) y la `service_role`/secret (`SUPABASE_SERVICE_ROLE_KEY`, sólo servidor).
-4. Aplica las migraciones desde tu máquina:
+Ya existe el proyecto de Vercel **`mueblebot-staging`** (equipo *adriaprojects*, funciones en Fráncfort `fra1`). Neon y Blob se crean desde su pestaña **Storage** y Vercel pega las variables solo.
+
+**Neon (base de datos):**
+
+1. <https://vercel.com/adriaprojects/mueblebot-staging> → pestaña **Storage** → **Create Database** → **Neon** (*Serverless Postgres*) → **Continue**.
+2. *Region*: **Frankfurt (eu-central-1)** · *Plan*: **Free** para staging · *Database name*: `mueblebot-staging` → **Create**.
+3. En la ventana siguiente («Connect Project») deja marcados **Development, Preview y Production** y pulsa **Connect**. Vercel añade `DATABASE_URL` (con pooler), `DATABASE_URL_UNPOOLED` (directa) y otras `PG*`/`POSTGRES_*` que la app no usa.
+4. Migraciones: pide a Claude «aplica las migraciones en Neon» (lo hace con su conexión a Neon), o desde tu máquina con la cadena **sin pooler** (Vercel → *Storage* → la base → *.env.local* → copia `DATABASE_URL_UNPOOLED`):
 
    ```bash
    npx tsx --env-file=.env.staging scripts/migrate.ts
    ```
 
-5. **Authentication → URL Configuration**: *Site URL* = la URL de Vercel de staging; en *Redirect URLs* añade `https://TU_URL_STAGING/login/callback`.
-6. **Authentication → Sign In / Providers → Email**: activado. **Authentication → Multi-Factor**: activa TOTP.
-7. Comprobación: `npx tsx --env-file=.env.staging scripts/verify-integrations.ts` debe mostrar **OK** en *Base de datos* y *Supabase*.
+**Vercel Blob (fotos, audios y documentos, privado):**
+
+5. Pestaña **Storage** → **Create Database** → **Blob** → *Name* `mueblebot-staging-files` · *Region* **Frankfurt (fra1)** · *Access* **Private** → **Create** → **Connect** a los tres entornos. Vercel añade `BLOB_READ_WRITE_TOKEN`.
+
+**Inicio de sesión:** no hay nada que configurar. Las cuentas (email + contraseña con scrypt), las sesiones y la verificación en dos pasos (TOTP) las gestiona la propia app en el esquema `auth` de la base de datos. No se envían correos: si alguien olvida la contraseña, el administrador ejecuta `npm run admin:reset-password -- email` (ver §7).
+
+6. Comprobación: `npx tsx --env-file=.env.staging scripts/verify-integrations.ts` debe mostrar **OK** en *Base de datos*, *Usuarios* y *Vercel Blob*.
 
 ## 2. Redis y worker en Railway (proyecto `mueblebot-staging`)
 
@@ -60,13 +64,11 @@ Tiempo estimado: 2–3 horas la primera vez (sin contar la verificación de empr
    APP_ENV=staging
    NODE_ENV=production
    APP_URL=https://TU_URL_STAGING
-   DATABASE_URL=<Direct connection de Supabase>
+   DATABASE_URL=<DATABASE_URL_UNPOOLED de Neon (la directa, sin -pooler)>
    DATABASE_POOL_MAX=10
    REDIS_URL=${{Redis.REDIS_URL}}
    ENCRYPTION_KEY=<la de staging>
-   NEXT_PUBLIC_SUPABASE_URL=…
-   NEXT_PUBLIC_SUPABASE_ANON_KEY=…
-   SUPABASE_SERVICE_ROLE_KEY=…
+   BLOB_READ_WRITE_TOKEN=<el de Vercel → Settings → Environment Variables>
    META_APP_ID=…
    META_APP_SECRET=…
    META_WEBHOOK_VERIFY_TOKEN=…
@@ -79,18 +81,20 @@ Tiempo estimado: 2–3 horas la primera vez (sin contar la verificación de empr
 5. **Redis → Settings → Networking**: activa **Public Networking** y copia la URL pública (`rediss://…` o la que muestre) para Vercel.
 6. Comprobación: en **Deployments → View logs** del worker aparece `Worker iniciado`.
 
-## 3. Vercel (proyecto `mueblebot-staging`)
+## 3. Vercel (proyecto `mueblebot-staging`, ya creado)
 
-1. <https://vercel.com/new> → importa este repositorio → *Project Name*: `mueblebot-staging`. No despliegues todavía: abre **Environment Variables**.
-2. Añade las mismas variables que el worker, con estas diferencias: `DATABASE_URL` = **Transaction pooler** (6543), `DATABASE_POOL_MAX=3`, `REDIS_URL` = URL **pública** de Railway, y además `NEXT_PUBLIC_META_APP_ID` (= `META_APP_ID`) y `NEXT_PUBLIC_META_ES_CONFIG_ID`.
-3. **Deploy**. Copia la URL resultante (p. ej. `https://mueblebot-staging.vercel.app`) y ponla en `APP_URL` de Vercel **y** de Railway; vuelve a desplegar ambos.
-4. Si tienes la *Deployment Protection* activada, Meta y Stripe no podrán llamar a los webhooks: en **Settings → Deployment Protection** desactívala para este proyecto o usa un dominio propio sin protección.
-5. Comprobación: `https://TU_URL_STAGING/api/health` → `{"ok":true,…}`.
-6. Regístrate en el panel y conviértete en superadministrador (Supabase → **SQL Editor**):
+URL: <https://mueblebot-staging-adriaprojects.vercel.app>. Ya tiene `APP_ENV=staging`, `APP_URL`, `ENCRYPTION_KEY`, `META_WEBHOOK_VERIFY_TOKEN`, `DATABASE_POOL_MAX=3`, la región `fra1` y la protección de despliegue desactivada (para que Meta y Stripe lleguen a los webhooks). `DATABASE_URL` y `BLOB_READ_WRITE_TOKEN` los añade el paso 1.
 
-   ```sql
-   insert into public.platform_admins(user_id) select id from auth.users where email = 'TU_EMAIL';
+1. **Settings → Environment Variables** → añade `REDIS_URL` (URL **pública** del Redis de Railway), las de Meta (`META_APP_ID`, `META_APP_SECRET`, `NEXT_PUBLIC_META_APP_ID`, `NEXT_PUBLIC_META_ES_CONFIG_ID`) y, si quieres clave de plataforma, `ANTHROPIC_API_KEY`/`OPENAI_API_KEY`. Marca los tres entornos.
+2. **Deployments** → menú ⋯ del último → **Redeploy** (las variables sólo se aplican a despliegues nuevos).
+3. Comprobación: `https://mueblebot-staging-adriaprojects.vercel.app/api/health` → `{"ok":true,…}`.
+4. Regístrate en `/signup` y conviértete en superadministrador:
+
+   ```bash
+   npx tsx --env-file=.env.staging scripts/admin.ts grant TU_EMAIL
    ```
+
+   (o pídeselo a Claude). Después activa la verificación en dos pasos en *Ajustes → Seguridad*: `/admin` la exige.
 
 ## 4. Meta / WhatsApp (app de desarrollo)
 

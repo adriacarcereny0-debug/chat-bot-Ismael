@@ -1,36 +1,29 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { supabaseBrowser } from "@/lib/supabase/browser";
+import { mfaEnroll, verifyMfa, type AuthState, type EnrollState } from "@/server/actions/auth";
 import { Button, Field, Input, Notice } from "@/components/ui";
+
+const codeInput = "font-mono tracking-[0.3em]";
 
 /** Verificación TOTP en el inicio de sesión. */
 export function MfaChallenge({ next }: { next: string }) {
   const router = useRouter();
-  const sb = supabaseBrowser();
-  const [factorId, setFactorId] = useState<string | null>(null);
-  const [code, setCode] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [state, action, pending] = useActionState(verifyMfa, {} as AuthState);
   useEffect(() => {
-    sb?.auth.mfa.listFactors().then(({ data }) => setFactorId(data?.totp.find((f) => f.status === "verified")?.id ?? null));
-  }, [sb]);
-  if (!sb) return null;
-  async function verify(e: React.FormEvent) {
-    e.preventDefault();
-    if (!factorId) return;
-    setError(null);
-    const { error } = await sb!.auth.mfa.challengeAndVerify({ factorId, code: code.replace(/\s/g, "") });
-    if (error) return setError("Código incorrecto o caducado.");
-    router.replace(next);
-    router.refresh();
-  }
+    if (state.redirect) {
+      router.replace(state.redirect);
+      router.refresh();
+    }
+  }, [state, router]);
   return (
-    <form onSubmit={verify} className="grid gap-3.5">
+    <form action={action} className="grid gap-3.5">
+      <input type="hidden" name="next" value={next} />
       <Field label="Código de 6 dígitos" htmlFor="code">
-        <Input id="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required value={code} onChange={(e) => setCode(e.target.value)} className="font-mono tracking-[0.3em]" autoFocus />
+        <Input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required className={codeInput} autoFocus />
       </Field>
-      {error && <p role="alert" className="text-[12.5px] text-danger">{error}</p>}
-      <Button type="submit" variant="primary" disabled={!factorId} className="w-full">
+      {state.error && <p role="alert" className="text-[12.5px] text-danger">{state.error}</p>}
+      <Button type="submit" variant="primary" disabled={pending} className="w-full">
         Verificar
       </Button>
     </form>
@@ -38,79 +31,47 @@ export function MfaChallenge({ next }: { next: string }) {
 }
 
 /** Alta y baja del segundo factor (app de autenticación). */
-export function MfaEnroll({ required }: { required: boolean }) {
+export function MfaEnroll({ required, enabled }: { required: boolean; enabled: boolean }) {
   const router = useRouter();
-  const sb = supabaseBrowser();
-  const [factors, setFactors] = useState<{ id: string; friendly_name?: string; created_at: string }[] | null>(null);
-  const [enroll, setEnroll] = useState<{ id: string; qr: string; secret: string } | null>(null);
-  const [code, setCode] = useState("");
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-
-  const load = () => sb?.auth.mfa.listFactors().then(({ data }) => setFactors((data?.totp ?? []).filter((f) => f.status === "verified")));
+  const [state, action, pending] = useActionState(mfaEnroll, {} as EnrollState);
   useEffect(() => {
-    load();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    if (state.done) router.refresh();
+  }, [state, router]);
 
-  if (!sb) return <Notice tone="warn">La verificación en dos pasos requiere Supabase Auth configurado.</Notice>;
-
-  async function start() {
-    setMsg(null);
-    const { data, error } = await sb!.auth.mfa.enroll({ factorType: "totp", friendlyName: `App ${new Date().toLocaleDateString("es-ES")}` });
-    if (error) return setMsg({ ok: false, text: error.message });
-    setEnroll({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
+  if (enabled) {
+    return (
+      <form action={action} className="grid max-w-sm gap-3">
+        <p className="text-[13px]">Verificación en dos pasos <strong>activada</strong>.</p>
+        <input type="hidden" name="op" value="disable" />
+        <Field label="Para desactivarla, escribe un código de tu app" htmlFor="off-code">
+          <Input id="off-code" name="code" inputMode="numeric" placeholder="123456" required className={codeInput} />
+        </Field>
+        {state.error && <p role="alert" className="text-[12.5px] text-danger">{state.error}</p>}
+        <div><Button type="submit" size="sm" variant="danger" disabled={pending}>Desactivar</Button></div>
+      </form>
+    );
   }
-  async function confirm(e: React.FormEvent) {
-    e.preventDefault();
-    if (!enroll) return;
-    const { error } = await sb!.auth.mfa.challengeAndVerify({ factorId: enroll.id, code: code.replace(/\s/g, "") });
-    if (error) return setMsg({ ok: false, text: "Código incorrecto." });
-    setEnroll(null);
-    setCode("");
-    setMsg({ ok: true, text: "Verificación en dos pasos activada." });
-    await load();
-    router.refresh();
-  }
-  async function remove(id: string) {
-    if (!window.confirm("¿Desactivar este segundo factor?")) return;
-    const { error } = await sb!.auth.mfa.unenroll({ factorId: id });
-    if (error) return setMsg({ ok: false, text: error.message });
-    await load();
-    router.refresh();
-  }
-
   return (
     <div className="grid gap-3">
-      {required && !factors?.length && <Notice tone="warn">Tu empresa exige verificación en dos pasos. Actívala para continuar.</Notice>}
-      {factors?.map((f) => (
-        <div key={f.id} className="flex items-center justify-between rounded-md border border-line px-3 py-2">
-          <span className="text-[13px]">{f.friendly_name ?? "App de autenticación"} · activa desde {new Date(f.created_at).toLocaleDateString("es-ES")}</span>
-          <Button size="sm" variant="danger" onClick={() => remove(f.id)}>
-            Desactivar
-          </Button>
-        </div>
-      ))}
-      {!enroll && factors && factors.length === 0 && (
-        <div>
-          <Button variant="primary" onClick={start}>
-            Activar app de autenticación
-          </Button>
-        </div>
-      )}
-      {enroll && (
-        <form onSubmit={confirm} className="grid max-w-sm gap-3">
+      {required && <Notice tone="warn">Tu empresa exige verificación en dos pasos. Actívala para continuar.</Notice>}
+      {state.done && <p className="text-[12.5px] text-accent">Verificación en dos pasos actualizada.</p>}
+      {!state.qr ? (
+        <form action={action}>
+          <input type="hidden" name="op" value="start" />
+          <Button type="submit" variant="primary" disabled={pending}>Activar app de autenticación</Button>
+        </form>
+      ) : (
+        <form action={action} className="grid max-w-sm gap-3">
+          <input type="hidden" name="op" value="confirm" />
           <p className="text-[13px] text-ink-2">Escanea el código con Google Authenticator, 1Password, Authy… y escribe el código que muestra.</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={enroll.qr} alt="Código QR para la app de autenticación" className="size-40 rounded border border-line bg-white p-2" />
-          <p className="text-[12px] text-ink-3">
-            Clave manual: <code className="font-mono select-all">{enroll.secret}</code>
-          </p>
-          <Input inputMode="numeric" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} className="font-mono tracking-[0.3em]" />
-          <Button type="submit" variant="primary">
-            Confirmar
-          </Button>
+          <img src={state.qr} alt="Código QR para la app de autenticación" className="size-44 rounded border border-line bg-white p-2" />
+          <p className="text-[12px] text-ink-3">Clave manual: <code className="font-mono select-all">{state.secret}</code></p>
+          <Input name="code" inputMode="numeric" placeholder="123456" required className={codeInput} />
+          <Button type="submit" variant="primary" disabled={pending}>Confirmar</Button>
         </form>
       )}
-      {msg && <p className={msg.ok ? "text-[12.5px] text-accent" : "text-[12.5px] text-danger"}>{msg.text}</p>}
+      {state.error && <p role="alert" className="text-[12.5px] text-danger">{state.error}</p>}
     </div>
   );
 }
