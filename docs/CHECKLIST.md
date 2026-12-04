@@ -77,12 +77,12 @@ Estados:
 | Coexistencia | ☐ pendiente (requiere número de la app Business y verificación de empresa) |
 | Embedded Signup | ☐ pendiente (requiere configuración de Meta y, para terceros, Tech Provider) |
 | Inicio de sesión propio y 2FA | ☑ probado en local con navegador real (alta, error de contraseña, bloqueo, 2FA con app, entrada con código); ☐ pendiente en staging |
-| Neon (base de datos) | ☐ pendiente: crear la base desde Vercel → Storage |
-| Vercel Blob (archivos) | ☐ pendiente: crear el almacén desde Vercel → Storage |
+| Neon (base de datos) | ☑ creada (Fráncfort), 6 migraciones aplicadas, 52 tablas con RLS; la web en Vercel conecta (`/api/health` → database ok) y el login responde contra ella |
+| Vercel Blob (archivos) | ◐ almacén creado y conectado (`BLOB_READ_WRITE_TOKEN`); falta subir una foto real desde el panel |
 | Anthropic | ☐ pendiente de clave |
 | OpenAI (audio y embeddings) | ☐ pendiente de clave |
 | Stripe (pago de prueba y webhook) | ☐ pendiente de clave de pruebas |
-| Vercel | ◐ proyecto `mueblebot-staging` creado y compilando en Vercel (https://mueblebot-staging-adriaprojects.vercel.app); faltan Neon, Blob, Redis, Meta y Stripe |
+| Vercel | ◐ proyecto `mueblebot-staging` creado y compilando en Vercel (https://mueblebot-staging-adriaprojects.vercel.app); faltan Redis, Meta y Stripe |
 | Railway (worker + Redis) | ☐ pendiente de proyecto |
 | PostgreSQL 16 + Redis 7 locales | ☑ probados (pruebas de integración y e2e) |
 
@@ -99,7 +99,7 @@ Estados:
 
 Sigue [STAGING.md](STAGING.md) paso a paso. Resumen:
 
-1. **Neon y Blob** (Vercel → `mueblebot-staging` → Storage): crear la base Neon (Fráncfort) y el almacén Blob privado (fra1) y conectarlos al proyecto. Después Claude aplica las migraciones.
+1. ~~Neon y Blob~~: hecho (base migrada y almacén conectado).
 2. **Railway**: crear el proyecto con Redis y el worker desde este repositorio, y pegar las variables.
 3. **Vercel**: el proyecto `mueblebot-staging` ya está creado, con `APP_ENV`, `APP_URL`, `ENCRYPTION_KEY`, `META_WEBHOOK_VERIFY_TOKEN` y la configuración básica. Falta añadir Redis y Meta y pulsar *Redeploy*.
 4. **Meta**:
